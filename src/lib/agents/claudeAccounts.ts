@@ -166,3 +166,39 @@ export function useClaudeAccountEmails(refreshKey?: unknown): {
     return { byAgent, byDir, codexEmail }
   }, [claudeAccounts, codexEmail, customAgents])
 }
+
+export type QuotaReading = {
+  configDir: string
+  usage: {
+    five_hour?: { utilization: number }
+    seven_day?: { utilization: number }
+    primary?: { used_percent: number }
+    secondary?: { used_percent: number }
+  } | null
+}
+
+/** Picks the account `configDir` with the lowest peak quota utilization (< 95%), or null if unavailable. */
+export function pickBestAccountByQuota(
+  accounts: readonly ClaudeAccountEntry[],
+  readings: readonly QuotaReading[],
+): string | null {
+  if (accounts.length === 0) return null
+  const byDir = new Map<string, number>()
+  for (const r of readings) {
+    if (!r.usage) continue
+    const five = r.usage.five_hour?.utilization ?? r.usage.primary?.used_percent ?? 0
+    const week = r.usage.seven_day?.utilization ?? r.usage.secondary?.used_percent ?? 0
+    byDir.set(r.configDir, Math.max(five, week))
+  }
+  let bestDir: string | null = null
+  let bestPeak = Number.POSITIVE_INFINITY
+  for (const acc of accounts) {
+    const peak = byDir.get(acc.configDir)
+    if (peak === undefined || peak >= 95) continue
+    if (peak < bestPeak) {
+      bestPeak = peak
+      bestDir = acc.configDir
+    }
+  }
+  return bestDir
+}

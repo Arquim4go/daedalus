@@ -33,7 +33,7 @@ pub struct ClaudeAccountUsage {
     pub config_dir: String,
     pub label: String,
     pub email: Option<String>,
-    pub usage: ClaudeUsage,
+    pub usage: Option<ClaudeUsage>,
 }
 
 /// Accounts at or above this share on the 5-hour or weekly window are deprioritized by the
@@ -289,20 +289,19 @@ pub async fn claude_multi_usage(config_dirs: Vec<String>) -> Vec<ClaudeAccountUs
     .unwrap_or_default();
 
     let fetches = accounts.into_iter().map(|account| async move {
-        let usage = get_claude_usage_for_dir(&account.config_dir).await.ok()?;
-        Some(ClaudeAccountUsage {
+        let usage = get_claude_usage_for_dir(&account.config_dir)
+            .await
+            .ok()
+            .or_else(|| cached_account_usage(&account.config_dir));
+        ClaudeAccountUsage {
             config_dir: account.config_dir,
             label: account.label,
             email: account.email,
             usage,
-        })
+        }
     });
 
-    futures_util::future::join_all(fetches)
-        .await
-        .into_iter()
-        .flatten()
-        .collect()
+    futures_util::future::join_all(fetches).await
 }
 
 fn parse_usage(body: &serde_json::Value) -> ClaudeUsage {
@@ -447,10 +446,10 @@ mod tests {
             config_dir: "D:\\ClaudeContas\\conta-2".into(),
             label: "Conta 2".into(),
             email: Some("user@example.com".into()),
-            usage: super::parse_usage(&json!({
+            usage: Some(super::parse_usage(&json!({
                 "five_hour": { "utilization": 42.0, "resets_at": "2026-09-24T02:59:59Z" },
                 "seven_day": { "utilization": 10.0, "resets_at": "2026-09-30T00:00:00Z" }
-            })),
+            }))),
         };
         let value = serde_json::to_value(item).expect("serialize");
         assert_eq!(value["configDir"], "D:\\ClaudeContas\\conta-2");

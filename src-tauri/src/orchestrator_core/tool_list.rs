@@ -305,6 +305,35 @@ pub fn tools() -> Value {
                 },
                 "required": ["ptyId"]
             }
+        },
+        {
+            "name": "daedalus_list_chats",
+            "description": "List all open Chat-mode agent panels in the workspace with their conversationId, project, title, and cwd.",
+            "inputSchema": { "type": "object", "properties": {} }
+        },
+        {
+            "name": "daedalus_send_chat",
+            "description": "Send a message or task prompt directly into another open Chat-mode agent panel identified by conversationId.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "conversationId": { "type": "string" },
+                    "text": { "type": "string" }
+                },
+                "required": ["conversationId", "text"]
+            }
+        },
+        {
+            "name": "daedalus_read_chat",
+            "description": "Read the latest messages from another open Chat-mode agent panel.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "conversationId": { "type": "string" },
+                    "messages": { "type": "number", "description": "Number of recent messages to return (default 12, max 50)." }
+                },
+                "required": ["conversationId"]
+            }
         }
     ])
 }

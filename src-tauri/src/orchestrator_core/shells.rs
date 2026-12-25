@@ -35,6 +35,15 @@ pub trait TerminalControlHost: Send + Sync {
     fn is_claude_account_exhausted(&self, _config_dir: &str) -> bool {
         false
     }
+    fn list_chats(&self) -> Result<Value, String> {
+        Err("chat control is unavailable".to_string())
+    }
+    fn send_chat(&self, _conversation_id: &str, _text: &str) -> Result<(), String> {
+        Err("chat control is unavailable".to_string())
+    }
+    fn read_chat(&self, _conversation_id: &str, _messages: usize) -> Result<Value, String> {
+        Err("chat control is unavailable".to_string())
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

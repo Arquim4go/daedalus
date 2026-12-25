@@ -440,7 +440,18 @@ pub(crate) fn workspace_snapshot(app: &AppHandle) -> Result<Value, String> {
             "chats": chats,
         }));
     }
-    Ok(json!({ "groups": groups, "projects": projects }))
+    let extra_dirs: Vec<String> = claude_emails
+        .keys()
+        .filter(|dir| !dir.is_empty())
+        .cloned()
+        .collect();
+    let claude_accounts =
+        crate::agents::claude_accounts::list_accounts_for_agent("claude".to_string(), extra_dirs);
+    Ok(json!({
+        "groups": groups,
+        "projects": projects,
+        "claudeAccounts": claude_accounts,
+    }))
 }
 
 #[cfg(test)]

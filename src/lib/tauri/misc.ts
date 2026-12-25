@@ -83,6 +83,7 @@ export function listenRemoteMessages(
 export type RemoteOpenAgentEvent = {
   projectId: string
   agent: 'claude' | 'codex'
+  claudeConfigDir?: string | null
   deviceId: number
   deviceName: string
 }

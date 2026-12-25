@@ -13,7 +13,11 @@ export function openRemoteAgent(event: RemoteOpenAgentEvent): string | null {
   const terminal = store.createTerminal(project.id, {
     name: agentLabel(event.agent),
     cwd: '',
-    firstTab: { type: event.agent, cwd: '' },
+    firstTab: {
+      type: event.agent,
+      cwd: '',
+      claudeConfigDir: event.claudeConfigDir || undefined,
+    },
   })
   store.setTerminalRemoteShared(project.id, terminal.id, true)
   // The PTY spawns once its pane mounts, so the desktop has to show it.

@@ -249,6 +249,89 @@ impl TerminalControlHost for PtyShellHost {
             crate::usage::claude::QUOTA_FAILOVER_THRESHOLD,
         )
     }
+
+    fn list_chats(&self) -> Result<serde_json::Value, String> {
+        let document = crate::remote::appearance::projects_document(&self.app);
+        let mut chats = Vec::new();
+        for project in document
+            .get("projects")
+            .and_then(serde_json::Value::as_array)
+            .cloned()
+            .unwrap_or_default()
+        {
+            let project_name = project
+                .get("name")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("");
+            for terminal in project
+                .get("terminals")
+                .and_then(serde_json::Value::as_array)
+                .cloned()
+                .unwrap_or_default()
+            {
+                if terminal.get("kind").and_then(serde_json::Value::as_str) != Some("chat") {
+                    continue;
+                }
+                let Some(conv_id) = terminal
+                    .get("chatConversationId")
+                    .and_then(serde_json::Value::as_str)
+                else {
+                    continue;
+                };
+                chats.push(serde_json::json!({
+                    "conversationId": conv_id,
+                    "title": terminal.get("name").and_then(serde_json::Value::as_str).unwrap_or("Chat"),
+                    "project": project_name,
+                    "cwd": terminal.get("cwd").and_then(serde_json::Value::as_str).unwrap_or(""),
+                }));
+            }
+        }
+        Ok(serde_json::json!({ "chats": chats }))
+    }
+
+    fn send_chat(&self, conversation_id: &str, text: &str) -> Result<(), String> {
+        tauri::Emitter::emit(
+            &self.app,
+            "remote://chat-message",
+            serde_json::json!({
+                "conversationId": conversation_id,
+                "text": text,
+            }),
+        )
+        .map_err(|e| format!("Failed to dispatch chat message: {e}"))
+    }
+
+    fn read_chat(&self, conversation_id: &str, messages: usize) -> Result<serde_json::Value, String> {
+        let raw = crate::chat::store::chat_store_load(
+            self.app.clone(),
+            Some(conversation_id.to_string()),
+        )?
+        .unwrap_or_else(|| "[]".to_string());
+        let arr: Vec<serde_json::Value> = serde_json::from_str(&raw).unwrap_or_default();
+        let start = arr.len().saturating_sub(messages);
+        let tail_msgs: Vec<serde_json::Value> = arr[start..]
+            .iter()
+            .map(|m| {
+                let role = m.get("role").and_then(serde_json::Value::as_str).unwrap_or("unknown");
+                let text = m
+                    .get("blocks")
+                    .and_then(serde_json::Value::as_array)
+                    .map(|blocks| {
+                        blocks
+                            .iter()
+                            .filter_map(|b| b.get("text").and_then(serde_json::Value::as_str))
+                            .collect::<Vec<_>>()
+                            .join("\n")
+                    })
+                    .unwrap_or_default();
+                serde_json::json!({ "role": role, "text": text })
+            })
+            .collect();
+        Ok(serde_json::json!({
+            "conversationId": conversation_id,
+            "messages": tail_msgs,
+        }))
+    }
 }
 
 impl PtyShellHost {

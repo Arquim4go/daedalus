@@ -13,7 +13,7 @@
 //! [`appearance`], [`workspace`], [`pty_bridge`], [`util`] hold the pieces
 //! those layers share.
 
-mod appearance;
+pub(crate) mod appearance;
 mod commands;
 mod http;
 mod pty_bridge;

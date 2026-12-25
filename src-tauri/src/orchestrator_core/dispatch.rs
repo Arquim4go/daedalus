@@ -455,6 +455,25 @@ pub(super) fn dispatch_tool(
             Ok(json!({ "ptyId": pty_id, "output": output }))
         }
 
+        "daedalus_list_chats" => core.terminal_host()?.list_chats(),
+
+        "daedalus_send_chat" => {
+            let conversation_id = required_str(arguments, "conversationId")?;
+            let text = required_str(arguments, "text")?;
+            core.terminal_host()?.send_chat(&conversation_id, &text)?;
+            Ok(json!({ "sent": true, "conversationId": conversation_id }))
+        }
+
+        "daedalus_read_chat" => {
+            let conversation_id = required_str(arguments, "conversationId")?;
+            let messages = arguments
+                .get("messages")
+                .and_then(Value::as_u64)
+                .unwrap_or(12)
+                .clamp(1, 50) as usize;
+            core.terminal_host()?.read_chat(&conversation_id, messages)
+        }
+
         other => Err(format!("unknown tool {other}")),
     }
 }

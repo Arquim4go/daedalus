@@ -456,7 +456,17 @@ function newAgentMarkup(project) {
     startAgentError !== null && startAgentError.projectId === project.id
       ? `<p class="new-agent-error" role="alert">${escapeHtml(t('home.startAgentError', { message: startAgentError.message }))}</p>`
       : ''
-  return `<div class="new-agent">${buttons}</div>${error}`
+  const claudeAccounts = Array.isArray(state.claudeAccounts) ? state.claudeAccounts : []
+  const accountSelect =
+    claudeAccounts.length > 1
+      ? `<select class="new-agent-account" data-account-for="${escapeHtml(project.id)}" aria-label="Claude account" style="background:var(--bg);color:var(--fg);border:1px solid var(--border);border-radius:8px;padding:6px 8px;font-size:12px;">${claudeAccounts
+          .map((acc) => {
+            const label = acc.email || acc.label || 'Default'
+            return `<option value="${escapeHtml(acc.configDir || '')}">${escapeHtml(label)}</option>`
+          })
+          .join('')}</select>`
+      : ''
+  return `<div class="new-agent">${accountSelect}${buttons}</div>${error}`
 }
 
 function projectPtyIds(projectId) {
@@ -467,6 +477,10 @@ function projectPtyIds(projectId) {
 async function startAgent(projectId, agent) {
   if (startingAgent) return
   const known = projectPtyIds(projectId)
+  const select = workspaceList.querySelector(
+    `select.new-agent-account[data-account-for="${CSS.escape(projectId)}"]`,
+  )
+  const claudeConfigDir = agent === 'claude' && select ? select.value || null : null
   startingAgent = { projectId, agent }
   startAgentError = null
   renderWorkspaceList(currentFilter)
@@ -474,7 +488,7 @@ async function startAgent(projectId, agent) {
     await api('/api/open-agent', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ projectId, agent }),
+      body: JSON.stringify({ projectId, agent, claudeConfigDir }),
     })
     // The desktop creates the terminal; wait for it to appear in the shared workspace.
     const deadline = Date.now() + OPEN_AGENT_TIMEOUT_MS

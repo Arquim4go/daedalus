@@ -475,6 +475,7 @@ pub(super) fn handle_api(
                 json!({
                     "projectId": payload.project_id,
                     "agent": payload.agent,
+                    "claudeConfigDir": payload.claude_config_dir,
                     "deviceId": session_id,
                     "deviceName": device_name,
                 }),
@@ -501,6 +502,8 @@ struct RemoteOpenAgent {
     #[serde(rename = "projectId")]
     project_id: String,
     agent: String,
+    #[serde(rename = "claudeConfigDir", default)]
+    claude_config_dir: Option<String>,
 }
 
 /// The session was revoked or remote control was turned off between

@@ -144,6 +144,37 @@ export function useRemoteControlService() {
   }, [hydrated])
 
   useEffect(() => {
+    if (!hydrated) return
+    return listenerCleanup(
+      listenRemoteChatMessage((event) => {
+        void import('../stores/chatStore').then(({ useChatStore }) => {
+          const chatState = useChatStore.getState()
+          const gridEntry = Object.entries(chatState.gridPanes).find(
+            ([, convId]) => convId === event.conversationId,
+          )
+          const paneIndex = chatState.panes.findIndex((id) => id === event.conversationId)
+          const pane = gridEntry?.[0] ?? (paneIndex >= 0 ? paneIndex : null)
+          if (pane !== null) {
+            void chatState.send(pane, event.text)
+            return
+          }
+          const projectTerminal = useProjectsStore
+            .getState()
+            .projects.flatMap((p) => p.terminals)
+            .find((t) => t.kind === 'chat' && t.chatConversationId === event.conversationId)
+          if (projectTerminal) {
+            useChatStore.setState((s) => ({
+              gridPanes: { ...s.gridPanes, [projectTerminal.id]: event.conversationId },
+            }))
+            void useChatStore.getState().send(projectTerminal.id, event.text)
+          }
+        })
+      }),
+      ignoreUnlistenError,
+    )
+  }, [hydrated])
+
+  useEffect(() => {
     if (!enabled) return
     const stops = [
       listenerCleanup(
@@ -163,33 +194,6 @@ export function useRemoteControlService() {
           useUiStore.getState().pushToast({
             title: translate(locale, 'remote.toastTitle', { device: event.deviceName }),
             body: event.preview,
-          })
-        }),
-        ignoreUnlistenError,
-      ),
-      listenerCleanup(
-        listenRemoteChatMessage((event) => {
-          void import('../stores/chatStore').then(({ useChatStore }) => {
-            const chatState = useChatStore.getState()
-            const gridEntry = Object.entries(chatState.gridPanes).find(
-              ([, convId]) => convId === event.conversationId,
-            )
-            const paneIndex = chatState.panes.findIndex((id) => id === event.conversationId)
-            const pane = gridEntry?.[0] ?? (paneIndex >= 0 ? paneIndex : null)
-            if (pane !== null) {
-              void chatState.send(pane, event.text)
-              return
-            }
-            const projectTerminal = useProjectsStore
-              .getState()
-              .projects.flatMap((p) => p.terminals)
-              .find((t) => t.kind === 'chat' && t.chatConversationId === event.conversationId)
-            if (projectTerminal) {
-              useChatStore.setState((s) => ({
-                gridPanes: { ...s.gridPanes, [projectTerminal.id]: event.conversationId },
-              }))
-              void useChatStore.getState().send(projectTerminal.id, event.text)
-            }
           })
         }),
         ignoreUnlistenError,

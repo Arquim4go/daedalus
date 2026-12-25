@@ -6,6 +6,7 @@ import { useUiStore } from '../../../stores/uiStore'
 import { Input } from '../../ui/Input'
 import { ImageInput } from '../shared/ImageInput'
 import { ProfileAvatarPresets } from '../shared/ProfileAvatarPresets'
+import { AccountVaultSection } from './AccountVaultSection'
 import styles from './PreferencesModal.module.css'
 import { Avatar, SettingsSection } from './primitives'
 
@@ -74,6 +75,14 @@ export function AccountPage({
             </button>
           ))}
         </div>
+      </SettingsSection>
+
+      <SettingsSection
+        id="account-vault"
+        title={t('prefs.accountVault')}
+        description={t('prefs.accountVaultDesc')}
+      >
+        <AccountVaultSection />
       </SettingsSection>
 
       <SettingsSection

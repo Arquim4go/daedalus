@@ -17,7 +17,12 @@ import {
   resolveUnrestrictedFlag,
   useAgentTypes,
 } from '../../../lib/agents/agentProviders'
-import { useAccountsForAgent } from '../../../lib/agents/claudeAccounts'
+import {
+  isClaudeAgentId,
+  pickBestAccountByQuota,
+  useAccountsForAgent,
+  useAgentAccounts,
+} from '../../../lib/agents/claudeAccounts'
 import { useT } from '../../../lib/i18n'
 import {
   DEFAULT_GRID_ID,
@@ -31,7 +36,7 @@ import { isWindows } from '../../../lib/platform/platform'
 import { wslTargetFor } from '../../../lib/platform/wsl'
 import { router9RoutingReady } from '../../../lib/router9'
 import { visibleGridId } from '../../../lib/sessions/quickSessions'
-import { createAccountDirForAgent } from '../../../lib/tauri'
+import { claudeMultiUsage, codexMultiUsage, createAccountDirForAgent } from '../../../lib/tauri'
 import { type AgentType, isShellAgentType } from '../../../lib/types'
 import { useChatStore } from '../../../stores/chatStore'
 import { getProjectDefaultCwd, useProjectsStore } from '../../../stores/projectsStore'
@@ -102,6 +107,8 @@ export function NewTerminalModal() {
   const [mode, setMode] = useState<SessionMode>('terminal')
   const [type, setType] = useState<AgentType>('claude')
   const { accounts: agentAccounts, reload: reloadAccounts } = useAccountsForAgent(type, open)
+  const { claudeAccounts: allClaudeAccounts } = useAgentAccounts(open)
+  const [squadBusy, setSquadBusy] = useState(false)
   const [selectedAccountDir, setSelectedAccountDir] = useState('')
   const [createMore, setCreateMore] = useState(false)
   const [cwd, setCwd] = useState('')
@@ -308,6 +315,57 @@ export function NewTerminalModal() {
     reset()
     closeModal()
   })
+
+  const launchFullstackSquad = async () => {
+    if (!context?.projectId || squadBusy) return
+    setSquadBusy(true)
+    try {
+      const finalCwd = cwd.trim() || inheritedCwd
+      let gridId: string | undefined = selectedGridId
+      if (selectedGridId === NEW_GRID) {
+        const created = useProjectsStore.getState().createProjectGrid(context.projectId, newGridName)
+        if (!created) {
+          setGridError(t('projectGrid.invalidName'))
+          return
+        }
+        gridId = created
+      }
+      const claudeFlag = resolveUnrestrictedFlag('claude') ?? undefined
+      const codexFlag = resolveUnrestrictedFlag('codex') ?? undefined
+      const c1Dir = allClaudeAccounts[0]?.configDir || undefined
+      const c2Dir = allClaudeAccounts[1]?.configDir || undefined
+      const members: Array<{
+        type: AgentType
+        name: string
+        flag?: string
+        claudeConfigDir?: string
+      }> = [
+        { type: 'claude', name: 'Claude 1', flag: unrestricted.claude ? claudeFlag : undefined, claudeConfigDir: c1Dir },
+        { type: 'claude', name: 'Claude 2', flag: unrestricted.claude ? claudeFlag : undefined, claudeConfigDir: c2Dir },
+        { type: 'codex', name: 'Codex', flag: unrestricted.codex ? codexFlag : undefined },
+      ]
+      for (const m of members) {
+        await createAgentTerminal(context.projectId, {
+          name: m.name,
+          cwd: finalCwd,
+          gridId,
+          firstTab: {
+            type: m.type,
+            cwd: finalCwd,
+            extraArgs: m.flag ? [m.flag] : undefined,
+            runAsAdmin: false,
+            runtimeProfile: defaultRuntimeProfile,
+            useRouter9: false,
+            claudeConfigDir: m.claudeConfigDir,
+          },
+        })
+      }
+      reset()
+      closeModal()
+    } finally {
+      setSquadBusy(false)
+    }
+  }
 
   const wslTarget = wslTargetFor(cwd || inheritedCwd, wslEnabled)
 
@@ -560,6 +618,25 @@ export function NewTerminalModal() {
             <div className={styles.field}>
               <span className={styles.fieldLabel}>
                 <span className={styles.fieldLabelText}>{t('term.accountLabel')}</span>
+                {agentAccounts.length > 1 && (isClaudeAgentId(type) || type === 'codex') ? (
+                  <button
+                    type="button"
+                    className={styles.fieldAction}
+                    onClick={() => {
+                      const dirs = agentAccounts.map((a) => a.configDir)
+                      const req =
+                        type === 'codex' ? codexMultiUsage(dirs) : claudeMultiUsage(dirs)
+                      void req
+                        .then((usages) => {
+                          const best = pickBestAccountByQuota(agentAccounts, usages)
+                          if (best !== null) setSelectedAccountDir(best)
+                        })
+                        .catch(() => {})
+                    }}
+                  >
+                    {t('term.accountAutoQuota')}
+                  </button>
+                ) : null}
               </span>
               <RowSelect
                 field="account"
@@ -621,6 +698,22 @@ export function NewTerminalModal() {
             />
             {wslTarget ? <WslHint distro={wslTarget.distro} /> : null}
           </div>
+
+          {!orchestrating && mode === 'terminal' ? (
+            <div className={styles.field}>
+              <span className={styles.fieldLabel}>
+                <span className={styles.fieldLabelText}>{t('term.squadLaunch')}</span>
+              </span>
+              <Button
+                type="button"
+                disabled={!context?.projectId || squadBusy || guarded.pending}
+                onClick={() => void launchFullstackSquad()}
+                title={t('term.squadLaunchDesc')}
+              >
+                {t('term.squadFullstack')}
+              </Button>
+            </div>
+          ) : null}
         </div>
 
         {showAdvanced ? (
