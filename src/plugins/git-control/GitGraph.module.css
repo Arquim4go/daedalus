@@ -1,0 +1,43 @@
+/* Keeps lines and badges in the Git graph from overflowing the panel. */
+
+.group {
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+  user-select: none;
+}
+
+.groupHeader {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 4px 2px;
+  border: none;
+  background: transparent;
+  color: var(--fg-muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.groupHeader:hover {
+  color: var(--fg);
+}
+
+.loading,
+.empty,
+.error {
+  margin: 4px 2px;
+  font-size: 12px;
+  color: var(--fg-faint);
+}
+
+.error {
+  color: var(--status-offline);
+}
+
+.filesLoading,
+.filesEmpty {
+  margin: 2px 0;
+  font-size: 11px;
+  color: var(--fg-faint);
+}

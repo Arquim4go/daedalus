@@ -1,0 +1,23 @@
+/* Global stylesheet entry. Each file below holds one concern; the order is the cascade order, so
+   a new built-in theme goes in themes/<id>.css and is imported among the other themes, before
+   tokens.css (see docs/rules/structure.md §4). */
+@import './fonts.css';
+@import './motion.css';
+@import './themes/dark.css';
+@import './themes/light.css';
+@import './themes/dracula.css';
+@import './themes/catppuccin-frappe.css';
+@import './themes/gruvbox-material.css';
+@import './themes/nord.css';
+@import './themes/gruvbox.css';
+@import './themes/solarized.css';
+@import './themes/tokyo-night.css';
+@import './themes/vscode.css';
+@import './themes/min-dark.css';
+@import './themes/min-light.css';
+@import './effects/rainbow.css';
+@import './themes/elite-pure-black.css';
+@import './themes/elite-indigo.css';
+@import './themes/elite-original.css';
+@import './themes/elite-blush.css';
+@import './tokens.css';

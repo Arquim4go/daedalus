@@ -1,0 +1,41 @@
+.panel {
+  composes: stack from './settingsLayout.module.css';
+}
+.captures {
+  max-width: 68ch;
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: 11px;
+  line-height: 1.55;
+}
+.state {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.warning {
+  max-width: 68ch;
+  margin: 0;
+  color: var(--status-waiting);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.actions {
+  composes: actions from './settingsLayout.module.css';
+
+  align-items: center;
+}
+.link {
+  color: var(--fg-muted);
+  font-size: 11px;
+}
+.link:hover {
+  color: var(--accent);
+}
+
+.captures,
+.warning {
+  max-width: 100%;
+}

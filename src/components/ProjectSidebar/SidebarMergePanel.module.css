@@ -1,0 +1,124 @@
+.container {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--border-soft);
+  border-bottom: 1px solid var(--border-soft);
+  background: var(--bg-sunken);
+  margin-top: 8px;
+  margin-bottom: 8px;
+  /* Height comes from an inline style (dragging .resizeHandle) — the project
+     list above is flex:1 (ProjectSidebar.module.css .list), so growing this
+     panel only shrinks the list, never overlaps anything. Always a number
+     (never `auto`) so "height" can animate — same idea as the right drawer
+     (App.module.css `[data-panel]`), which also transitions between two
+     numeric sizes when collapsing via react-resizable-panels. */
+  flex-shrink: 0;
+  min-height: 0;
+  overflow: hidden;
+  transition: height 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Header sits OUTSIDE the scrollable area — clicking collapses/expands the
+   tree, and the button stays visible/clickable even with the list scrolled. */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 10px 14px;
+  margin: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.header:hover {
+  background: var(--panel-hover);
+}
+
+.headerRight {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--fg-muted);
+}
+
+/* Fills whatever's left of .container's height after the header — grows/
+   shrinks on its own as the resize handle changes .container's height.
+   Opacity/offset follow the same timing as .sidebarContent in
+   App.module.css (the right drawer's fade on collapse). */
+.body {
+  flex: 1;
+  min-height: 0;
+  padding: 0 14px 12px;
+  overflow-y: auto;
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    opacity 180ms ease,
+    transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.body[data-hidden='true'] {
+  opacity: 0;
+  transform: translateY(-6px);
+  pointer-events: none;
+}
+
+/* Resize handle at the TOP of the panel — drags the boundary with the
+   project list above up/down (adjusts .container via inline style). */
+.resizeHandle {
+  position: relative;
+  flex-shrink: 0;
+  height: 8px;
+  margin: 0 0 -4px;
+  cursor: ns-resize;
+  touch-action: none;
+}
+.resizeHandle::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 32px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--border-strong);
+  transform: translate(-50%, -50%);
+  transition: background-color 100ms ease;
+}
+.resizeHandle:hover::after {
+  background: var(--accent);
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--fg-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.badge {
+  background: var(--accent-faint);
+  color: var(--accent);
+  border: 1px solid var(--accent-border);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 10px;
+}
+
+.emptyState {
+  padding: 10px 12px;
+  font-size: 11px;
+  color: var(--fg-muted);
+  text-align: center;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+}

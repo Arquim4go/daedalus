@@ -1,0 +1,591 @@
+import '@xterm/xterm/css/xterm.css'
+
+import type { Terminal } from '@xterm/xterm'
+import {
+  AppWindow,
+  Copy,
+  ExternalLink,
+  FolderOpen,
+  LayoutGrid,
+  Maximize2,
+  PanelRight,
+} from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+
+import { cliPathMatchesAgent } from '../../lib/agents/agentCliPath'
+import { agentLabel, resolveAgentCliCommand } from '../../lib/agents/agentProviders'
+import { normalizeBrowserUrl } from '../../lib/browser/browserUrl'
+import { getLocale, translate, useT } from '../../lib/i18n'
+import { pickFile } from '../../lib/platform/dialog'
+import { wslTargetFor } from '../../lib/platform/wsl'
+import { noteCodexPaneInput } from '../../lib/sessions/codexSessionTracking'
+import { writeScopedStorage } from '../../lib/storageNamespace'
+import {
+  findRelativePath,
+  homeDirectory,
+  openInBrowser,
+  openInFileExplorer,
+  writeClipboardText,
+  writePty,
+} from '../../lib/tauri'
+import type { AgentRuntimeProfile, AgentType, Theme } from '../../lib/types'
+import { useProjectsStore } from '../../stores/projectsStore'
+import { useUiStore } from '../../stores/uiStore'
+import { AgentInstallButton } from '../AgentInstall/AgentInstallButton'
+import { DotmCircular2 } from '../ui/DotmCircular2'
+import { LinkMenu, type LinkMenuItem } from '../ui/LinkMenu'
+import { linkMenuPosition } from '../ui/LinkMenu/linkMenuPosition'
+import {
+  type DetectedTerminalLink,
+  relativeTerminalPath,
+  resolveTerminalFilePath,
+} from './terminalLinks'
+import { applyPromptHistoryInput, loadPromptHistory, PROMPT_HISTORY_KEY } from './terminalWrite'
+import { useXtermSession } from './useXtermSession'
+import { getMinimumContrastRatio, getXtermTheme, type LinkActionState } from './xtermThemes'
+import styles from './XTermView.module.css'
+
+export type XTermViewProps = {
+  ptyId: string
+
+  projectId?: string
+
+  command?: AgentType | null
+  cwd?: string | null
+  extraArgs?: string[]
+  runAsAdmin?: boolean
+
+  initialInput?: string
+  /** Identidade persistida da conversa deste pane. */
+  sessionId?: string
+
+  sessionKey?: string
+
+  env?: Record<string, string>
+
+  graphifyRepo?: string | null
+
+  gsdWatcherEnabled?: boolean
+
+  trustSessionId?: boolean
+  previousSessionIds?: string[]
+
+  readOnly?: boolean
+  runtimeProfile?: AgentRuntimeProfile
+  useRouter9?: boolean
+  terminalTheme?: Theme
+  onSpawned?: (id: string) => void
+  onSessionId?: (id: string | undefined) => void
+  onInitialInputSent?: () => void
+  onExit?: (code: number | null) => void
+  onLaunchError?: (error: unknown) => void
+  onAgentComplete?: () => void
+}
+
+const LINK_MENU_POINTER_GAP = 6
+
+export function XTermView({
+  ptyId,
+  projectId,
+  command,
+  cwd,
+  extraArgs,
+  runAsAdmin,
+  initialInput,
+  sessionId,
+  sessionKey,
+  env,
+  graphifyRepo,
+  gsdWatcherEnabled,
+  trustSessionId,
+  previousSessionIds,
+  readOnly,
+
+  runtimeProfile = 'lean',
+  useRouter9 = false,
+  terminalTheme = 'dark',
+  onSpawned,
+  onSessionId,
+  onInitialInputSent,
+  onExit,
+  onLaunchError,
+  onAgentComplete,
+}: XTermViewProps) {
+  const t = useT()
+  const containerRef = useRef<HTMLDivElement | null>(null)
+  const terminalRef = useRef<Terminal | null>(null)
+  const ptyIdRef = useRef<string | null>(null)
+  const ctrlCStreakRef = useRef({ firstAt: 0, count: 0 })
+  const linkMenuRef = useRef<HTMLDivElement | null>(null)
+  const linkActionsRef = useRef<LinkActionState | null>(null)
+
+  const cliPathOverride = useProjectsStore((s) =>
+    command && command !== 'shell' ? (s.cliPaths[command] ?? null) : null,
+  )
+  const setCliPath = useProjectsStore((s) => s.setCliPath)
+  const wslEnabled = useProjectsStore((s) => s.preferences.enabledFeatures.wsl)
+  const wslTarget = wslTargetFor(cwd, wslEnabled)
+
+  const onSpawnedRef = useRef(onSpawned)
+  const onSessionIdRef = useRef(onSessionId)
+  const previousSessionIdsRef = useRef(previousSessionIds)
+  const onInitialInputSentRef = useRef(onInitialInputSent)
+  const onExitRef = useRef(onExit)
+  const onLaunchErrorRef = useRef(onLaunchError)
+  const onAgentCompleteRef = useRef(onAgentComplete)
+  useEffect(() => {
+    onSpawnedRef.current = onSpawned
+    onSessionIdRef.current = onSessionId
+    previousSessionIdsRef.current = previousSessionIds
+    onInitialInputSentRef.current = onInitialInputSent
+    onExitRef.current = onExit
+    onLaunchErrorRef.current = onLaunchError
+    onAgentCompleteRef.current = onAgentComplete
+  })
+
+  const promptHistoryRef = useRef<string[]>([])
+  const historyCursorRef = useRef(-1)
+  const currentLineRef = useRef('')
+  const promptHistoryOverflowRef = useRef(false)
+
+  const spawnedAtRef = useRef(0)
+  const usedResumeRef = useRef(false)
+  const earlyExitRetriedRef = useRef(false)
+  const forceFreshRef = useRef(false)
+
+  const [commandNotFound, setCommandNotFound] = useState<string | null>(null)
+  const [retryKey, setRetryKey] = useState(0)
+  const [bootPhase, setBootPhase] = useState<
+    'preparing' | 'queued' | 'spawning' | 'attaching' | 'ready'
+  >('preparing')
+  const [memoryWait, setMemoryWait] = useState<{
+    availableMb: number
+    waitedMs: number
+    thresholdMb: number
+  } | null>(null)
+  const [linkActions, setLinkActions] = useState<LinkActionState | null>(null)
+  const [dropActive, setDropActive] = useState(false)
+  const sessionPersistenceKey = sessionKey ?? ptyId
+
+  // Bumped on every open and close, so a slow path lookup cannot reopen or retarget the menu.
+  const linkMenuRequestRef = useRef(0)
+
+  const hideLinkActions = useCallback(() => {
+    linkMenuRequestRef.current += 1
+    setLinkActions(null)
+  }, [])
+
+  // Read when a link is clicked, not captured: the link provider keeps the menu callback it was
+  // registered with, and the home folder only arrives after mount.
+  const homeRef = useRef<string | null>(null)
+  useEffect(() => {
+    void homeDirectory()
+      .then((home) => {
+        homeRef.current = home
+      })
+      .catch(() => undefined)
+  }, [])
+
+  const showLinkActionsMenu = useCallback(
+    (event: MouseEvent, link: DetectedTerminalLink) => {
+      event.preventDefault()
+      event.stopPropagation()
+
+      terminalRef.current?.clearSelection()
+      window.getSelection()?.removeAllRanges()
+
+      const { x, y } = linkMenuPosition({
+        left: event.clientX + LINK_MENU_POINTER_GAP,
+        top: event.clientY,
+        bottom: event.clientY,
+      })
+
+      const target =
+        link.kind === 'path'
+          ? resolveTerminalFilePath(link.target, cwd, homeRef.current)
+          : link.target
+      const request = ++linkMenuRequestRef.current
+      const show = (resolved: string) =>
+        request === linkMenuRequestRef.current &&
+        setLinkActions({
+          text: link.text,
+          target: resolved,
+          kind: link.kind,
+          fileKind: link.fileKind,
+          x,
+          y,
+        })
+      const relative = link.kind === 'path' && cwd ? relativeTerminalPath(link.target) : null
+      if (!cwd || relative === null) {
+        show(target)
+        return
+      }
+      // Agents often write in another worktree of the project while the pane stays in the main one.
+      void findRelativePath(cwd, relative).then(
+        (found) => show(found ?? target),
+        () => show(target),
+      )
+    },
+    [cwd],
+  )
+
+  useEffect(() => {
+    linkActionsRef.current = linkActions
+  }, [linkActions])
+
+  useEffect(() => {
+    if (!linkActions) return
+
+    const closeOnOutsidePointer = (event: PointerEvent) => {
+      if (!linkMenuRef.current?.contains(event.target as Node)) hideLinkActions()
+    }
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') hideLinkActions()
+    }
+
+    document.addEventListener('pointerdown', closeOnOutsidePointer, true)
+    window.addEventListener('keydown', closeOnEscape, true)
+    window.addEventListener('blur', hideLinkActions)
+    window.addEventListener('resize', hideLinkActions)
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutsidePointer, true)
+      window.removeEventListener('keydown', closeOnEscape, true)
+      window.removeEventListener('blur', hideLinkActions)
+      window.removeEventListener('resize', hideLinkActions)
+    }
+  }, [hideLinkActions, linkActions])
+
+  const openFileInGrid = useCallback(
+    (target: string) => {
+      if (!projectId) return
+      useProjectsStore.getState().createFilePane(projectId, { filePath: target })
+    },
+    [projectId],
+  )
+
+  const openUrlInGrid = useCallback(
+    (target: string) => {
+      if (!projectId) return
+      const url = normalizeBrowserUrl(target)
+      if (!url) return
+      useProjectsStore.getState().createWebPane(projectId, { url })
+      useUiStore.getState().setActiveView('workspace')
+    },
+    [projectId],
+  )
+
+  const openLinkInAppViewer = useCallback((target: string) => {
+    useUiStore.getState().openLinkViewer(target)
+  }, [])
+
+  const openLinkInBrowser = useCallback(async (target: string) => {
+    try {
+      await openInBrowser(target)
+    } catch (err) {
+      useUiStore.getState().pushToast({
+        title: translate(getLocale(), 'xterm.toastOpenBrowserFail'),
+        body: String(err),
+      })
+    }
+  }, [])
+
+  const openLinkInFolder = useCallback(async (target: string) => {
+    try {
+      await openInFileExplorer(target)
+    } catch (err) {
+      useUiStore.getState().pushToast({
+        title: translate(getLocale(), 'xterm.toastOpenFolderFail'),
+        body: String(err),
+      })
+    }
+  }, [])
+
+  const copyLinkText = useCallback(async (target: string) => {
+    try {
+      await writeClipboardText(target)
+      useUiStore.getState().pushToast({
+        title: translate(getLocale(), 'xterm.toastCopied'),
+        body: target,
+      })
+    } catch (err) {
+      useUiStore.getState().pushToast({
+        title: translate(getLocale(), 'xterm.toastCopyFail'),
+        body: String(err),
+      })
+    }
+  }, [])
+
+  useEffect(() => {
+    try {
+      promptHistoryRef.current = loadPromptHistory(ptyId)
+    } catch {
+      promptHistoryRef.current = []
+    }
+    historyCursorRef.current = -1
+    currentLineRef.current = ''
+    promptHistoryOverflowRef.current = false
+  }, [ptyId])
+
+  const recordPromptInput = (data: string): boolean => {
+    const state = {
+      currentLine: currentLineRef.current,
+      overflow: promptHistoryOverflowRef.current,
+      history: promptHistoryRef.current,
+    }
+    let startsNewSession = false
+    const historyChanged = applyPromptHistoryInput(state, data, (line) => {
+      if (line === '/new') startsNewSession = true
+      if (command === 'codex' && ptyIdRef.current) noteCodexPaneInput(ptyIdRef.current, line)
+    })
+    currentLineRef.current = state.currentLine
+    promptHistoryOverflowRef.current = state.overflow
+    if (data.includes('\r') || data.includes('\n')) historyCursorRef.current = -1
+    if (!historyChanged) return startsNewSession
+    try {
+      writeScopedStorage(PROMPT_HISTORY_KEY(ptyId), JSON.stringify(state.history))
+    } catch {
+      /* Ignore unavailable or full browser storage. */
+    }
+    return startsNewSession
+  }
+
+  const navigateHistory = (direction: 'up' | 'down') => {
+    const history = promptHistoryRef.current
+    const id = ptyIdRef.current
+    if (history.length === 0 || !id) return
+    let cursor = historyCursorRef.current
+    if (cursor === -1) cursor = direction === 'up' ? history.length - 1 : history.length
+    else cursor = direction === 'up' ? cursor - 1 : cursor + 1
+    cursor = Math.max(0, Math.min(history.length, cursor))
+    historyCursorRef.current = cursor
+    const entry = history[cursor] ?? ''
+    void writePty(id, `\x15${entry}`)
+    currentLineRef.current = entry
+    promptHistoryOverflowRef.current = false
+  }
+
+  useXtermSession({
+    ptyId,
+    command,
+    cwd,
+    extraArgs,
+    runAsAdmin,
+    initialInput,
+    sessionId,
+    env,
+    graphifyRepo,
+    gsdWatcherEnabled,
+    trustSessionId,
+    readOnly,
+    runtimeProfile,
+    useRouter9,
+    terminalTheme,
+    cliPathOverride,
+    sessionPersistenceKey,
+    retryKey,
+    containerRef,
+    terminalRef,
+    ptyIdRef,
+    ctrlCStreakRef,
+    linkActionsRef,
+    spawnedAtRef,
+    usedResumeRef,
+    earlyExitRetriedRef,
+    forceFreshRef,
+    previousSessionIdsRef,
+    onSpawnedRef,
+    onSessionIdRef,
+    onInitialInputSentRef,
+    onExitRef,
+    onLaunchErrorRef,
+    onAgentCompleteRef,
+    setBootPhase,
+    setMemoryWait,
+    setCommandNotFound,
+    setLinkActions,
+    setRetryKey,
+    setDropActive,
+    showLinkActionsMenu,
+    recordPromptInput,
+    navigateHistory,
+  })
+
+  useEffect(() => {
+    const terminal = terminalRef.current
+    if (!terminal) return
+    terminal.options.theme = getXtermTheme(terminalTheme)
+    terminal.options.minimumContrastRatio = getMinimumContrastRatio(terminalTheme) ?? 1
+    // Swapping the palette alone leaves already-painted rows on the previous colours.
+    terminal.refresh(0, terminal.rows - 1)
+  }, [terminalTheme])
+
+  const configurePath = useCallback(
+    async (agent: AgentType) => {
+      const picked = await pickFile({
+        title: `Select the ${agent} executable`,
+        filters: [
+          { name: 'Executable', extensions: ['cmd', 'exe', 'bat', 'ps1'] },
+          { name: 'All files', extensions: ['*'] },
+        ],
+      })
+      if (!picked) return
+      if (!cliPathMatchesAgent(agent, picked)) {
+        useUiStore.getState().pushToast({
+          title: translate(getLocale(), 'prefs.cliPathMismatch'),
+          body: translate(getLocale(), 'prefs.cliPathMismatchBody', {
+            agent,
+            command: resolveAgentCliCommand(agent) ?? agent,
+          }),
+        })
+        return
+      }
+      setCliPath(agent, picked)
+      setCommandNotFound(null)
+      setRetryKey((v) => v + 1)
+    },
+    [setCliPath],
+  )
+
+  const bootLabel = memoryWait
+    ? t('term.bootMemoryWait', {
+        available: Math.round(memoryWait.availableMb),
+        threshold: Math.round(memoryWait.thresholdMb),
+        seconds: Math.floor(memoryWait.waitedMs / 1000),
+      })
+    : bootPhase === 'preparing'
+      ? t('term.bootPreparing')
+      : bootPhase === 'queued'
+        ? t('term.bootQueued')
+        : bootPhase === 'spawning'
+          ? t('term.bootSpawning')
+          : bootPhase === 'attaching'
+            ? t('term.bootAttaching')
+            : null
+
+  const linkMenuItems: LinkMenuItem[] = []
+  if (linkActions) {
+    const { target, kind, fileKind } = linkActions
+    const opensAsFilePane =
+      fileKind === 'markdown' || fileKind === 'text' || fileKind === 'video' || fileKind === 'image'
+    if (opensAsFilePane && projectId) {
+      linkMenuItems.push({
+        id: 'grid-file',
+        icon: <LayoutGrid size={15} />,
+        label: t('xterm.openInGrid'),
+        onSelect: () => openFileInGrid(target),
+      })
+    }
+    if (kind === 'url' && projectId) {
+      linkMenuItems.push({
+        id: 'grid-url',
+        icon: <LayoutGrid size={15} />,
+        label: t('xterm.openInGrid'),
+        onSelect: () => openUrlInGrid(target),
+      })
+    }
+    if (kind === 'url' || fileKind === 'video') {
+      linkMenuItems.push({
+        id: 'app',
+        icon: <AppWindow size={15} />,
+        label: t(fileKind === 'video' ? 'xterm.playInApp' : 'xterm.openInApp'),
+        onSelect: () => openLinkInAppViewer(target),
+      })
+    }
+    if (fileKind === 'markdown') {
+      linkMenuItems.push(
+        {
+          id: 'markdown-fullscreen',
+          icon: <Maximize2 size={15} />,
+          label: t('xterm.openMarkdownFullscreen'),
+          onSelect: () => openLinkInAppViewer(target),
+        },
+        {
+          id: 'markdown-sidebar',
+          icon: <PanelRight size={15} />,
+          label: t('xterm.openMarkdownSidebar'),
+          onSelect: () => {
+            useUiStore.getState().openMarkdownSidebar(target, linkActions.text.split(/[\\/]/).pop())
+            useProjectsStore.getState().setPreferences({ rightSidebarVisible: true })
+          },
+        },
+      )
+    }
+    linkMenuItems.push({
+      id: 'browser',
+      icon: <ExternalLink size={15} />,
+      label: t(kind === 'url' ? 'xterm.openInBrowser' : 'xterm.openInDefaultApp'),
+      onSelect: () => void openLinkInBrowser(target),
+    })
+    if (kind === 'path') {
+      linkMenuItems.push({
+        id: 'folder',
+        icon: <FolderOpen size={15} />,
+        label: t('xterm.openInFolder'),
+        onSelect: () => void openLinkInFolder(target),
+      })
+    }
+    linkMenuItems.push({
+      id: 'copy',
+      icon: <Copy size={15} />,
+      label: t('xterm.copy'),
+      onSelect: () => void copyLinkText(target),
+    })
+  }
+
+  return (
+    <>
+      <div
+        ref={containerRef}
+        className={`${styles.host} ${dropActive ? styles.dropActive : ''}`}
+        style={{ background: getXtermTheme(terminalTheme).background }}
+      />
+      {bootLabel && !commandNotFound ? (
+        <div className={styles.bootOverlay}>
+          <DotmCircular2
+            size={26}
+            dotSize={2}
+            cellPadding={1}
+            speed={1.2}
+            bloom
+            ariaLabel={bootLabel}
+            className={styles.bootSpinner}
+          />
+          <div className={styles.bootLabel}>{bootLabel}</div>
+        </div>
+      ) : null}
+      {commandNotFound ? (
+        <div className={styles.overlay}>
+          <div className={styles.overlayText}>
+            {t('xterm.notFoundTitle', { agent: commandNotFound })}
+          </div>
+          <AgentInstallButton
+            agent={commandNotFound as AgentType}
+            label={agentLabel(commandNotFound)}
+            onInstalled={() => setRetryKey((value) => value + 1)}
+            cwd={cwd}
+          />
+          {wslTarget ? null : (
+            <button
+              type="button"
+              className={styles.overlayBtn}
+              onClick={() => void configurePath(commandNotFound as AgentType)}
+            >
+              {t('xterm.configurePath')}
+            </button>
+          )}
+        </div>
+      ) : null}
+      {linkActions ? (
+        <LinkMenu
+          ref={linkMenuRef}
+          text={linkActions.text}
+          position={linkActions}
+          items={linkMenuItems}
+          label={t('xterm.linkMenu')}
+          closeLabel={t('common.close')}
+          onClose={hideLinkActions}
+        />
+      ) : null}
+    </>
+  )
+}
