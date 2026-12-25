@@ -49,6 +49,7 @@ fn a_claude_worker_reports_its_result_and_tokens() {
     assert_eq!(job["tokens"]["last"]["outputTokens"], 5);
     assert_eq!(job["costUsd"], 0.0123);
 
+    core.persist();
     let restored = Core::default();
     restored.set_store(store);
     restored.restore();

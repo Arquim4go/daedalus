@@ -116,7 +116,7 @@ impl Core {
     }
 
     /// Written on the transitions that matter rather than on every token update, which streams.
-    pub(super) fn persist(&self) {
+    pub fn persist(&self) {
         let Some(path) = guard(&self.store).clone() else {
             return;
         };
