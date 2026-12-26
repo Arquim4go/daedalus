@@ -24,7 +24,7 @@ Closes #
 
 ## macOS port
 
-<!-- The Mac app lives in Kc1t/daedalus-agents-mac. Flag behavior changes it needs to mirror. -->
+<!-- The Mac app lives in Arquim4go/daedalus-mac. Flag behavior changes it needs to mirror. -->
 
 - [ ] Required: entry added to `docs/MAC_PORT.md` and the `mac-port` label applied
 - [ ] Not needed. Reason:

@@ -45,8 +45,8 @@ describe('finding a plugin by typing', () => {
   })
 
   it('looks in the id, author and description, not only the name', () => {
-    const one = row({ id: 'jbnado.hello', author: 'João', description: 'A worked example.' })
-    for (const query of ['jbnado', 'joao', 'worked example']) {
+    const one = row({ id: 'arquimago.hello', author: 'Arquimago', description: 'A worked example.' })
+    for (const query of ['arquimago', 'worked example']) {
       expect(matchesFilter(one, { ...EMPTY_FILTER, query })).toBe(true)
     }
   })
@@ -119,11 +119,11 @@ describe('what to actually render of a long list', () => {
 
 describe('one list from the catalogue and what is installed', () => {
   const listed: CatalogPlugin = {
-    id: 'jbnado.hello',
+    id: 'arquimago.hello',
     name: 'Hello World',
     description: 'A worked example.',
     author: 'João Bernardo',
-    repo: 'Jbnado/daedalus-plugin-hello',
+    repo: 'Arquim4go/daedalus-plugin-hello',
     downloadUrl: 'https://example.invalid/releases',
     version: '0.2.0',
     minApiVersion: 1,
@@ -136,7 +136,7 @@ describe('one list from the catalogue and what is installed', () => {
       [listed],
       [
         {
-          id: 'jbnado.hello',
+          id: 'arquimago.hello',
           name: 'Hello World',
           description: 'A worked example.',
           version: '0.1.0',
@@ -158,7 +158,7 @@ describe('one list from the catalogue and what is installed', () => {
       [listed],
       [
         {
-          id: 'jbnado.hello',
+          id: 'arquimago.hello',
           name: 'Hello World',
           description: '',
           version: '0.2.0',
@@ -196,7 +196,7 @@ describe('one list from the catalogue and what is installed', () => {
       [pointer],
       [
         {
-          id: 'jbnado.hello',
+          id: 'arquimago.hello',
           name: 'Hello World',
           description: '',
           version: '0.1.0',

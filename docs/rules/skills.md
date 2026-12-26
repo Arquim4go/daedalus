@@ -4,7 +4,7 @@ Read this before you touch the official `daedalus` skill or anything under
 `src-tauri/assets/skills/`.
 
 - The official `daedalus` skill (formerly `daedalus-orchestrate`) is developed in
-  [`Kc1t/daedalus-orchestrate-skill`](https://github.com/Arquim4go/daedalus). Change it
+  [`Arquim4go/daedalus-orchestrate-skill`](https://github.com/Arquim4go/daedalus). Change it
   there and push.
 - Then run `npm run skill:sync` (or `npm run skill:sync -- --from <checkout>`). It vendors
   `skills/daedalus/` into `src-tauri/assets/skills/daedalus/` and rewrites the version and file list in

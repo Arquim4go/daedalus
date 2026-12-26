@@ -20,7 +20,9 @@ pub(super) fn read_request(stream: &mut TcpStream) -> Result<(String, Vec<u8>), 
     let content_length = header_value(&head, "content-length")
         .and_then(|value| value.trim().parse::<usize>().ok())
         .unwrap_or(0);
-    if content_length > MAX_BODY {
+    let is_upload = head.starts_with("POST /api/upload");
+    let max_body = if is_upload { 16 * 1024 * 1024 } else { MAX_BODY };
+    if content_length > max_body {
         return Err("Request body too large".into());
     }
     let mut body = raw[headers_end + 4..].to_vec();
@@ -30,7 +32,7 @@ pub(super) fn read_request(stream: &mut TcpStream) -> Result<(String, Vec<u8>), 
             return Err("Connection closed before the body completed".into());
         }
         body.extend_from_slice(&chunk[..count]);
-        if body.len() > MAX_BODY {
+        if body.len() > max_body {
             return Err("Request body too large".into());
         }
     }

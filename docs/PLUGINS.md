@@ -135,9 +135,9 @@ export default plugin
 |---|---|---|
 | Hello | `docs/examples/hello-plugin/` | the smallest local plugin, no build step |
 | Scratch Notes | `docs/examples/notes-plugin/` | plain JavaScript, a sidebar tab, translated strings and a command |
-| Agent Voice | [`Kc1t/daedalus-agent-voice`](https://github.com/Arquim4go/daedalus-agent-voice) | an **external** plugin on API 3: it reads agent output through `context.terminals`, types spoken replies back, streams audio from a host command through a function argument, and draws the app's own agent icons and dropdowns from `context.components`; the Fish Audio key stays behind narrow `agent_voice_*` commands in the core |
-| Voice | [`Kc1t/daedalus-voice`](https://github.com/Arquim4go/daedalus-voice) | an **external** plugin on API 3, ported from #336: voice conversation with agent tabs through `context.terminals`, `context.agents` and `context.voice`, narration, permission prompts, and the floating HUD the core renders from the state it publishes; its settings sit under Preferences → Voice |
-| Jev | [`Kc1t/daedalus-jev`](https://github.com/Arquim4go/daedalus-jev) | an **external** plugin with a real toolchain: its own repository, TypeScript, React and CSS Modules built by Vite into one IIFE, overlays, settings sections, a sidebar view, the workspace API, `context.voice` for capture and transcription, and a reproducible release zip listed in the catalogue |
+| Agent Voice | [`Arquim4go/daedalus-agent-voice`](https://github.com/Arquim4go/daedalus-agent-voice) | an **external** plugin on API 3: it reads agent output through `context.terminals`, types spoken replies back, streams audio from a host command through a function argument, and draws the app's own agent icons and dropdowns from `context.components`; the Fish Audio key stays behind narrow `agent_voice_*` commands in the core |
+| Voice | [`Arquim4go/daedalus-voice`](https://github.com/Arquim4go/daedalus-voice) | an **external** plugin on API 3, ported from #336: voice conversation with agent tabs through `context.terminals`, `context.agents` and `context.voice`, narration, permission prompts, and the floating HUD the core renders from the state it publishes; its settings sit under Preferences → Voice |
+| Jev | [`Arquim4go/daedalus-jev`](https://github.com/Arquim4go/daedalus-jev) | an **external** plugin with a real toolchain: its own repository, TypeScript, React and CSS Modules built by Vite into one IIFE, overlays, settings sections, a sidebar view, the workspace API, `context.voice` for capture and transcription, and a reproducible release zip listed in the catalogue |
 
 Start from Jev's `vite.config.ts` and `scripts/package.mjs` when a plugin outgrows a single
 hand-written `main.js`.
@@ -309,7 +309,7 @@ not have it: check `if (!context.voice)` before using it and explain the app req
 plugin's install instructions. The API number alone does not detect this addition.
 
 These calls run in a separate voice engine, not in the app itself. The first call downloads it from
-[`Kc1t/daedalus-voice-engine`](https://github.com/Arquim4go/daedalus-voice-engine) releases (Windows x64 and
+[`Arquim4go/daedalus-voice-engine`](https://github.com/Arquim4go/daedalus-voice-engine) releases (Windows x64 and
 Linux x64), checks its signature against the app's update key and shows the person a notice. Calls
 made during that download wait for it; if it fails, they reject with the reason. The engine closes
 after 10 idle minutes and starts again on the next call, so the first call after a pause can take a
@@ -628,7 +628,7 @@ plugin cannot import from the host by module name.
 
 Preferences → Plugins lists plugins published by other people. The index is a single file,
 `plugins.json`, at the root of this repository, read from
-`raw.githubusercontent.com/Kc1t/daedalus-agents/main/plugins.json`:
+`raw.githubusercontent.com/Arquim4go/daedalus/main/plugins.json`:
 
 ```jsonc
 {
@@ -747,7 +747,7 @@ The plugin's `main.js` must be a bundle that binds against `window.daedalus` rat
 host. Do not bundle React — take it from `window.daedalus.react`, which is why the surface is
 string-keyed: the app is minified with `mangle.toplevel`, so nothing is reachable by module name.
 `docs/examples/notes-plugin/` is a working plugin in plain JavaScript with no build step at all, and
-is the shortest way to see the contract. Jev (`daedalus.jev`, in `Kc1t/daedalus-jev`) is the full-size
+is the shortest way to see the contract. Jev (`daedalus.jev`, in `Arquim4go/daedalus-jev`) is the full-size
 case: TypeScript and CSS Modules built by Vite into one IIFE that takes React from
 `window.daedalus.react`, using overlays, settings sections, a sidebar view, the workspace API and `context.voice`. When a
 built-in feature moves out like this, `legacyMigration.ts` hands its old preferences to the plugin's

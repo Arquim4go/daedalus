@@ -98,6 +98,7 @@ export function listenRemoteOpenAgent(
 export type RemoteChatMessageEvent = {
   conversationId: string
   text: string
+  attachments?: import('../types').ChatAttachment[]
   deviceId: number
   deviceName: string
 }

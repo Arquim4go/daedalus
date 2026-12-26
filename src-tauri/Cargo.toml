@@ -2,7 +2,7 @@
 name = "daedalus"
 version = "1.0.0"
 description = "Daedalus — terminal multiplexer GUI"
-authors = ["Kauã Miguel"]
+authors = ["Arquimago"]
 license = "AGPL-3.0-or-later"
 edition = "2021"
 # Two binaries in this crate (daedalus + daedalus-orchestrator-mcp). Without

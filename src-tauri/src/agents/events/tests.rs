@@ -274,7 +274,7 @@ fn hook_logs_redact_untrusted_event_and_tool_names() {
 
 #[test]
 fn toml_string_escapes_windows_paths() {
-    let path = r#"C:\Users\kauam\AppData\Local\Temp\daedalus-\"bridge\".ps1"#;
+    let path = r#"C:\Users\arquimago\AppData\Local\Temp\daedalus-\"bridge\".ps1"#;
     let document = format!("path = {}", toml_string(path))
         .parse::<toml_edit::DocumentMut>()
         .expect("generated path should be valid TOML");

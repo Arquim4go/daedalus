@@ -3148,7 +3148,7 @@ export const en = {
   'prefs.aboutWhatsNew': "What's new",
   'prefs.aboutCreatorTitle': 'Made by',
   'prefs.aboutCreatorDesc': 'Daedalus is designed, built, and maintained by one developer.',
-  'prefs.aboutCreatorPhotoAlt': 'Kauã Miguel',
+  'prefs.aboutCreatorPhotoAlt': 'Arquimago',
   'prefs.aboutCreatorRole': 'Creator and maintainer',
   'prefs.aboutCreatorBio':
     'Builds Daedalus in the open. Follow along for new releases and videos about coding agents.',

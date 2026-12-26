@@ -331,7 +331,12 @@ export function ChatPane({
           : null
       }
       onUnqueue={(queuedId) => {
-        if (conv) actions.unqueue(conv.id, queuedId)
+        if (!conv) return
+        const item = state.queued.find((q) => q.id === queuedId)
+        if (item && item.attachments.length > 0) {
+          setAttachments((curr) => mergeAttachments(curr, item.attachments))
+        }
+        actions.unqueue(conv.id, queuedId)
       }}
       onSendQueued={
         conv && !shellRunning ? (queuedId) => void actions.sendQueued(conv.id, queuedId) : null

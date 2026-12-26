@@ -56,11 +56,11 @@ describe('AboutPage', () => {
 
   it('introduces the creator with a photo and links to their profiles', async () => {
     render(<AboutPage />)
-    expect(screen.getByText('Kauã Miguel')).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: 'Kauã Miguel' })).toBeInTheDocument()
+    expect(screen.getByText('Arquimago')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Arquimago' })).toBeInTheDocument()
     expect(await screen.findByText('com.arquimago.daedalus · Tauri 2.8.0')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Instagram' }))
-    expect(openInBrowser).toHaveBeenCalledWith('https://www.instagram.com/kc1t_dev')
+    fireEvent.click(screen.getByRole('button', { name: 'GitHub' }))
+    expect(openInBrowser).toHaveBeenCalledWith('https://github.com/Arquim4go')
   })
 
   it('opens the contribution pages on GitHub', () => {
@@ -95,6 +95,7 @@ describe('AboutPage', () => {
 
   it('sends releases the updater cannot install to their GitHub page', async () => {
     render(<AboutPage />)
+    await screen.findByText('v1.7.0')
     fireEvent.click(screen.getByRole('button', { name: 'Show older versions' }))
     const row = (await screen.findByText('v1.2.3')).closest('li') as HTMLElement
     fireEvent.click(within(row).getByRole('button', { name: 'Download' }))

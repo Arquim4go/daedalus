@@ -9,7 +9,7 @@ import { FileCard } from './FileCard'
 import { LegacyGistCard } from './LegacyGistCard'
 import styles from './SyncModal.module.css'
 
-const SPONSOR_URL = 'https://github.com/sponsors/Kc1t'
+const SPONSOR_URL = 'https://github.com/sponsors/Arquim4go'
 
 export function SyncModal() {
   const t = useT()

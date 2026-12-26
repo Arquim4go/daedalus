@@ -108,7 +108,7 @@ fn exported_backup_excludes_spotify_plaintext() {
 #[test]
 fn finds_only_linked_logos_and_profile_photos() {
     let projects = serde_json::json!({
-        "preferences": { "profileImageUrl": "https://img.example/me.jpg", "homepage": "https://kc1t.com" },
+        "preferences": { "profileImageUrl": "https://img.example/me.jpg", "homepage": "https://github.com/Arquim4go" },
         "projects": [
             { "name": "A", "iconUrl": "https://img.example/a.png" },
             { "name": "B", "iconUrl": "data:image/png;base64,AAAA" },
@@ -175,7 +175,7 @@ fn the_manifest_carries_the_profile_and_its_local_state() {
     let context = ExportContext {
         app_version: "1.7.0".to_string(),
         created_at_ms: 42,
-        profile_name: Some("Kc1t".to_string()),
+        profile_name: Some("Arquimago".to_string()),
         local_storage: BTreeMap::from([(
             "promptHistory:pty-1".to_string(),
             "[\"npm test\"]".to_string(),
@@ -211,7 +211,7 @@ fn the_manifest_carries_the_profile_and_its_local_state() {
     let manifest = read_manifest(&mut archive).expect("manifest");
     assert_eq!(manifest.format, 1);
     assert_eq!(manifest.app_version, "1.7.0");
-    assert_eq!(manifest.profile_name.as_deref(), Some("Kc1t"));
+    assert_eq!(manifest.profile_name.as_deref(), Some("Arquimago"));
     assert_eq!(
         manifest.local_storage["promptHistory:pty-1"],
         "[\"npm test\"]"

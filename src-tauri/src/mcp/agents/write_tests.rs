@@ -332,7 +332,7 @@ fn project_paths_follow_each_agent_convention() {
 #[test]
 fn a_claude_project_key_uses_forward_slashes() {
     assert_eq!(
-        claude_project_key(Path::new(r"D:\kauam\repo")),
-        "D:/kauam/repo"
+        claude_project_key(Path::new(r"D:\arquimago\repo")),
+        "D:/arquimago/repo"
     );
 }

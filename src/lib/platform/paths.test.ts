@@ -4,7 +4,7 @@ import { basename, pathSegments, sameCwd } from './paths'
 
 describe('pathSegments', () => {
   it('separa caminhos POSIX', () => {
-    expect(pathSegments('/home/kauam/dev')).toEqual(['home', 'kauam', 'dev'])
+    expect(pathSegments('/home/arquimago/dev')).toEqual(['home', 'arquimago', 'dev'])
   })
 
   it('separa caminhos Windows', () => {

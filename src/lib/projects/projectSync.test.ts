@@ -17,7 +17,7 @@ import {
   toSyncedProject,
 } from './projectSync'
 
-const WIN_HOME = 'C:\\Users\\kauam'
+const WIN_HOME = 'C:\\Users\\arquimago'
 const HERE: MachineInfo = { id: 'm-here', name: 'DESKTOP' }
 const AWAY = { name: 'LAPTOP', path: '~/work/daedalus' }
 
@@ -30,7 +30,7 @@ function project(overrides: Partial<Project> = {}): Project {
     layoutMode: 'auto',
     collapsed: false,
     createdAt: 1,
-    defaultCwd: 'C:\\Users\\kauam\\code\\daedalus',
+    defaultCwd: 'C:\\Users\\arquimago\\code\\daedalus',
     ...overrides,
   }
 }
@@ -140,8 +140,8 @@ describe('parseSyncedProject', () => {
 
 describe('path hints', () => {
   it('stores paths under the home folder relative to it', () => {
-    expect(toPathHint('C:\\Users\\kauam\\code\\daedalus\\', WIN_HOME)).toBe('~/code/daedalus')
-    expect(toPathHint('c:\\users\\KAUAM', WIN_HOME)).toBe('~')
+    expect(toPathHint('C:\\Users\\arquimago\\code\\daedalus\\', WIN_HOME)).toBe('~/code/daedalus')
+    expect(toPathHint('c:\\users\\ARQUIMAGO', WIN_HOME)).toBe('~')
     expect(toPathHint('/Users/kc/code/app', '/Users/kc')).toBe('~/code/app')
   })
 
@@ -165,12 +165,12 @@ describe('path hints', () => {
 
 describe('normalizeRemote', () => {
   it('treats ssh, https and scp-style remotes of one repository as equal', () => {
-    const expected = 'github.com/kc1t/daedalus'
-    expect(normalizeRemote('git@github.com:Kc1t/daedalus.git')).toBe(expected)
-    expect(normalizeRemote('https://github.com/Kc1t/daedalus')).toBe(expected)
-    expect(normalizeRemote('https://github.com/Kc1t/daedalus.git/')).toBe(expected)
-    expect(normalizeRemote('ssh://git@github.com/Kc1t/daedalus.git')).toBe(expected)
-    expect(normalizeRemote('https://user:token@github.com/Kc1t/daedalus')).toBe(expected)
+    const expected = 'github.com/arquim4go/daedalus'
+    expect(normalizeRemote('git@github.com:Arquim4go/daedalus.git')).toBe(expected)
+    expect(normalizeRemote('https://github.com/Arquim4go/daedalus')).toBe(expected)
+    expect(normalizeRemote('https://github.com/Arquim4go/daedalus.git/')).toBe(expected)
+    expect(normalizeRemote('ssh://git@github.com/Arquim4go/daedalus.git')).toBe(expected)
+    expect(normalizeRemote('https://user:token@github.com/Arquim4go/daedalus')).toBe(expected)
   })
 
   it('keeps ports and rejects empty values', () => {
@@ -183,8 +183,8 @@ describe('normalizeRemote', () => {
 describe('buildLocalProjectView', () => {
   it('links a local project to the remote one for the same repository', () => {
     const result = view({
-      local: [project({ id: 'local-1', githubUrl: 'git@github.com:Kc1t/daedalus.git' })],
-      remote: { r1: synced({ id: 'r1', githubUrl: 'https://github.com/Kc1t/daedalus' }) },
+      local: [project({ id: 'local-1', githubUrl: 'git@github.com:Arquim4go/daedalus.git' })],
+      remote: { r1: synced({ id: 'r1', githubUrl: 'https://github.com/Arquim4go/daedalus' }) },
     })
     expect(result.aliases).toEqual({ r1: 'local-1' })
     expect(Object.keys(result.projects)).toEqual(['r1'])

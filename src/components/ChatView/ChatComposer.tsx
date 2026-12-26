@@ -1,7 +1,12 @@
-import { ArrowUp, FileText, FolderOpen, ListPlus, Paperclip, X } from 'lucide-react'
+import { ArrowUp, FileText, FolderOpen, ListPlus, Mic, MicOff, Paperclip, X } from 'lucide-react'
 import { useContext, useEffect, useRef, useState } from 'react'
 
 import { useT } from '../../lib/i18n'
+import {
+  toggleGlobalDictation,
+  useVoiceListening,
+  useVoiceSettings,
+} from '../../lib/voice/nativeVoice'
 import type { ChatAttachment, ChatPermissionMode } from '../../lib/types'
 import type { QueuedMessage } from '../../stores/chatStore'
 import { formatBytes, useImagePreview } from './attachments'
@@ -288,6 +293,24 @@ export function ChatComposer({
     inputRef.current?.focus()
   }, [insertRequest, setText])
 
+  const voiceSettings = useVoiceSettings()
+  const { state: voiceState } = useVoiceListening()
+
+  useEffect(() => {
+    const onVoiceDictation = (event: Event) => {
+      const detail = (event as CustomEvent<{ text?: string; autoSend?: boolean }>).detail
+      const spoken = detail?.text?.trim()
+      if (!spoken) return
+      const inputEl = inputRef.current
+      if (!inputEl || !inputEl.offsetParent) return
+      event.preventDefault()
+      setText((prev) => (prev.trim() ? `${prev.trimEnd()} ${spoken}` : spoken))
+      inputEl.focus()
+    }
+    window.addEventListener('daedalus:voice-dictation', onVoiceDictation)
+    return () => window.removeEventListener('daedalus:voice-dictation', onVoiceDictation)
+  }, [setText])
+
   const pickCommand = (command: SlashCommand) => {
     if (command.run && !command.options?.length && !command.hint) {
       command.run('')
@@ -453,7 +476,21 @@ export function ChatComposer({
           <span>{t('chatMode.attach.dropHint')}</span>
         </div>
       ) : null}
-      <ChatQueue queued={queued} busy={busy} onUnqueue={onUnqueue} onSendQueued={onSendQueued} />
+      <ChatQueue
+        queued={queued}
+        busy={busy}
+        onUnqueue={(id) => {
+          const item = queued.find((q) => q.id === id)
+          if (item) {
+            if (item.text) {
+              setText((prev) => (prev.trim() ? `${prev}\n${item.text}` : item.text))
+            }
+            window.requestAnimationFrame(() => inputRef.current?.focus())
+          }
+          onUnqueue(id)
+        }}
+        onSendQueued={onSendQueued}
+      />
       {attachments.length > 0 ? (
         <div className={chatViewStyles.attachments}>
           {attachments.map((attachment) => (
@@ -548,6 +585,17 @@ export function ChatComposer({
         >
           <Paperclip size={14} />
         </button>
+        {voiceSettings.enabled ? (
+          <button
+            type="button"
+            className={chatViewStyles.pill}
+            onClick={() => toggleGlobalDictation()}
+            title={voiceState === 'listening' ? 'Parar ditado (Ctrl+E)' : 'Ditar por voz (Ctrl+E)'}
+            aria-label="Ditar por voz"
+          >
+            {voiceState === 'listening' ? <MicOff size={14} /> : <Mic size={14} />}
+          </button>
+        ) : null}
         {agentMenu ? <Menu {...agentMenu} fold={4} /> : null}
         <Menu {...modelMenu} wide />
         {effortMenu ? <Menu {...effortMenu} fold={2} /> : null}

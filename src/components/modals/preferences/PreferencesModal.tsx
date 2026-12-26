@@ -6,6 +6,7 @@ import {
   Brain,
   ChevronRight,
   Info,
+  Mic,
   MonitorPlay,
   Palette,
   Plug,
@@ -63,6 +64,9 @@ const PlaybooksPage = lazy(() =>
 )
 const PluginsPage = lazy(() =>
   import('./PluginsPage').then((module) => ({ default: module.PluginsPage })),
+)
+const VoicePage = lazy(() =>
+  import('./VoicePage').then((module) => ({ default: module.VoicePage })),
 )
 
 export function PreferencesModal() {
@@ -159,6 +163,12 @@ function OpenPreferencesModal() {
         label: t('prefs.features'),
         description: t('prefs.featuresDesc'),
         Icon: Blocks,
+      },
+      {
+        id: 'voice',
+        label: 'Voz & Ditado',
+        description: 'Ditado por microfone (Ctrl+E) e leitura em voz alta das respostas.',
+        Icon: Mic,
       },
       {
         id: 'aiMemory',
@@ -319,6 +329,7 @@ function OpenPreferencesModal() {
           {page === 'tutorials' ? <TutorialsPage /> : null}
           {page === 'about' ? <AboutPage /> : null}
           {page === 'remoteControl' ? <RemoteControlPage /> : null}
+          {page === 'voice' ? <VoicePage /> : null}
         </Suspense>
       </ErrorBoundary>
     ),

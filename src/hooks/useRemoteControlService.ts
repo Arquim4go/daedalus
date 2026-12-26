@@ -155,7 +155,7 @@ export function useRemoteControlService() {
           const paneIndex = chatState.panes.findIndex((id) => id === event.conversationId)
           const pane = gridEntry?.[0] ?? (paneIndex >= 0 ? paneIndex : null)
           if (pane !== null) {
-            void chatState.send(pane, event.text)
+            void chatState.send(pane, event.text, event.attachments)
             return
           }
           const projectTerminal = useProjectsStore
@@ -166,7 +166,7 @@ export function useRemoteControlService() {
             useChatStore.setState((s) => ({
               gridPanes: { ...s.gridPanes, [projectTerminal.id]: event.conversationId },
             }))
-            void useChatStore.getState().send(projectTerminal.id, event.text)
+            void useChatStore.getState().send(projectTerminal.id, event.text, event.attachments)
           }
         })
       }),

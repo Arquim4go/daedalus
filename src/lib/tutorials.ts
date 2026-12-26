@@ -9,13 +9,13 @@ export type TutorialVideo = {
   summary: MessageKey
 }
 
-export const TUTORIALS_CHANNEL_URL = 'https://www.youtube.com/@kc_1t'
+export const TUTORIALS_CHANNEL_URL = 'https://github.com/Arquim4go/daedalus'
 
 export const TUTORIAL_VIDEOS: TutorialVideo[] = [
   {
     id: '8jvrucR7QCU',
     title: 'Stop Using One AI Agent at a Time: Orchestrate AI Agents',
-    author: 'Kauã Miguel - Dev',
+    author: 'Arquimago',
     language: 'pt-BR',
     start: 54,
     summary: 'tutorials.summaryOrchestrate',
@@ -23,14 +23,14 @@ export const TUTORIAL_VIDEOS: TutorialVideo[] = [
   {
     id: 'ujW-e6w3NQA',
     title: 'How to Orchestrate AI Agents with a FREE Skill',
-    author: 'Kauã Miguel - Dev',
+    author: 'Arquimago',
     language: 'pt-BR',
     summary: 'tutorials.summarySkill',
   },
   {
     id: 'reUN7CkMbgM',
     title: 'A Day in the Life of a Software Developer — Devlog 1',
-    author: 'Guilherme Dev',
+    author: 'Arquimago',
     language: 'pt-BR',
     start: 100,
     summary: 'tutorials.summaryDevlog',

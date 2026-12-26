@@ -82,7 +82,7 @@ sudo apt install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patc
 ```
 
 **macOS** is not built from this repository; the Mac app is the native SwiftUI
-[`Kc1t/daedalus-agents-mac`](https://github.com/Arquim4go/daedalus-mac).
+[`Arquim4go/daedalus-mac`](https://github.com/Arquim4go/daedalus-mac).
 
 ### Clone and run
 
@@ -260,7 +260,7 @@ Run `npm run format` before pushing.
 CI runs the frontend build and tests plus `cargo check`/`cargo test` on Windows and Linux. Get
 it green — a red PR usually just waits.
 
-Review is done by the maintainer ([@Kc1t](https://github.com/Kc1t)), who works on this alongside a
+Review is done by the maintainer ([@Arquim4go](https://github.com/Arquim4go)), who works on this alongside a
 full-time job. Expect a first response within a few days. If a week goes by with nothing, a polite
 bump on the PR is welcome and not annoying.
 
@@ -300,5 +300,5 @@ Daedalus is licensed under **AGPL-3.0-or-later**. By contributing, you agree tha
 is licensed under the same terms. Preserve the project's copyright, license, attribution, and
 warranty notices when redistributing the code. The **Daedalus** name, logo, application icon, and
 branding are reserved for official builds and are not licensed under the AGPL. Modified builds
-must be independently branded unless Kauã Miguel grants prior written permission — see
+must be independently branded unless Arquimago grants prior written permission — see
 [`NOTICE`](NOTICE) and [`TRADEMARK.md`](TRADEMARK.md).

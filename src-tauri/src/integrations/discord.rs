@@ -3,7 +3,7 @@ use std::sync::mpsc::{self, Sender};
 use discord_rich_presence::{activity, DiscordIpc, DiscordIpcClient};
 use tauri::State;
 
-const APPLICATION_ID: &str = "1517303547761528942";
+const APPLICATION_ID: &str = "1586504250584862732";
 const LARGE_IMAGE_ASSET: &str = "daedalus";
 
 enum PresenceCommand {
@@ -51,7 +51,10 @@ impl DiscordPresence {
 
 fn connect() -> Option<DiscordIpcClient> {
     let mut client = DiscordIpcClient::new(APPLICATION_ID);
-    client.connect().ok()?;
+    if let Err(err) = client.connect() {
+        eprintln!("[discord] IPC connect failed: {err}");
+        return None;
+    }
     Some(client)
 }
 

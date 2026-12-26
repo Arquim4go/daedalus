@@ -30,7 +30,7 @@ const CLAUDE_REAL_SHAPE: &str = r#"{
     "higgsfield": { "type": "http", "url": "https://mcp.higgsfield.ai/mcp" }
   },
   "projects": {
-    "D:/kauam/Documents/Github/Verzel/Retaguarda/Ret-Campanhas": {
+    "D:/arquimago/Documents/Github/Verzel/Retaguarda/Ret-Campanhas": {
       "allowedTools": [],
       "mcpServers": {
         "azure-devops": {
@@ -96,7 +96,7 @@ fn claude_local_scope_reads_servers_from_the_projects_map() {
 
     let source = local_source(
         config,
-        r"D:\kauam\Documents\Github\Verzel\Retaguarda\Ret-Campanhas",
+        r"D:\arquimago\Documents\Github\Verzel\Retaguarda\Ret-Campanhas",
     );
     let servers = adapter(McpAgent::Claude)
         .parse(CLAUDE_REAL_SHAPE, &source)
@@ -122,7 +122,7 @@ fn claude_global_scope_ignores_the_projects_map() {
 fn claude_local_lookup_is_slash_and_case_insensitive() {
     let source = local_source(
         PathBuf::from("x/.claude.json"),
-        r"d:\KAUAM\Documents\Github\Verzel\Retaguarda\Ret-Campanhas\",
+        r"d:\ARQUIMAGO\Documents\Github\Verzel\Retaguarda\Ret-Campanhas\",
     );
     let servers = adapter(McpAgent::Claude)
         .parse(CLAUDE_REAL_SHAPE, &source)
@@ -137,7 +137,7 @@ fn claude_local_write_lands_in_the_matching_project_entry() {
     fs::write(&config, CLAUDE_REAL_SHAPE).expect("fixture");
     let source = local_source(
         config.clone(),
-        r"D:\kauam\Documents\Github\Verzel\Retaguarda\Ret-Campanhas",
+        r"D:\arquimago\Documents\Github\Verzel\Retaguarda\Ret-Campanhas",
     );
 
     apply_to_source(

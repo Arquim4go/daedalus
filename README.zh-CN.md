@@ -17,12 +17,12 @@
   </p>
 
   <p align="center">
-    <a href="https://github.com/Arquim4go/daedalus/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/Kc1t/daedalus-agents/ci.yml?branch=main&label=ci&style=flat-square"></a>
-    <a href="https://github.com/Arquim4go/daedalus/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/Kc1t/daedalus-agents?style=flat-square"></a>
-    <a href="https://github.com/Arquim4go/daedalus/blob/main/LICENSE"><img alt="License" src="https://img.shields.io/github/license/Kc1t/daedalus-agents?style=flat-square"></a>
-    <a href="https://github.com/Arquim4go/daedalus/graphs/contributors"><img alt="Contributors" src="https://img.shields.io/github/contributors/Kc1t/daedalus-agents?style=flat-square"></a>
-    <a href="https://github.com/Arquim4go/daedalus/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/Kc1t/daedalus-agents?style=flat-square"></a>
-    <a href="https://github.com/Arquim4go/daedalus/issues"><img alt="Open issues" src="https://img.shields.io/github/issues/Kc1t/daedalus-agents?style=flat-square"></a>
+    <a href="https://github.com/Arquim4go/daedalus/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/Arquim4go/daedalus/ci.yml?branch=main&label=ci&style=flat-square"></a>
+    <a href="https://github.com/Arquim4go/daedalus/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/Arquim4go/daedalus?style=flat-square"></a>
+    <a href="https://github.com/Arquim4go/daedalus/blob/main/LICENSE"><img alt="License" src="https://img.shields.io/github/license/Arquim4go/daedalus?style=flat-square"></a>
+    <a href="https://github.com/Arquim4go/daedalus/graphs/contributors"><img alt="Contributors" src="https://img.shields.io/github/contributors/Arquim4go/daedalus?style=flat-square"></a>
+    <a href="https://github.com/Arquim4go/daedalus/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/Arquim4go/daedalus?style=flat-square"></a>
+    <a href="https://github.com/Arquim4go/daedalus/issues"><img alt="Open issues" src="https://img.shields.io/github/issues/Arquim4go/daedalus?style=flat-square"></a>
   </p>
 
   <p align="center">
@@ -41,7 +41,7 @@
 </div>
 
 > **使用 Mac？** macOS 版 Daedalus 是一个独立的原生 SwiftUI 应用：
-> **[Kc1t/daedalus-agents-mac](https://github.com/Arquim4go/daedalus-mac)**。本仓库构建的是 Windows 与 Linux 版应用。
+> **[Arquim4go/daedalus-mac](https://github.com/Arquim4go/daedalus-mac)**。本仓库构建的是 Windows 与 Linux 版应用。
 
 > [!IMPORTANT]
 > Daedalus 目前仍是早期公开发布版本。桌面应用免费、开源，并且是**本地优先**（local-first），但并非完全离线：默认会进行更新检查与提供商用量轮询；其他网络功能多为可选，或由用户操作触发。手动的 GitHub Gist Sync 已经可用；官方托管同步或云备份可能会在之后单独提供。详见
@@ -251,7 +251,7 @@ _暂无条目。_ 用 Daedalus 做出了什么？把它加到 [`SHOWCASE.md`](SH
       <br><br>
       实用介绍：如何协调多个 AI 编程智能体，而不是一次只用一个。
       <br><br>
-      <sub>Kauã Miguel - Dev · 葡萄牙语</sub>
+      <sub>Arquimago · 葡萄牙语</sub>
     </td>
   </tr>
   <tr>
@@ -265,7 +265,7 @@ _暂无条目。_ 用 Daedalus 做出了什么？把它加到 [`SHOWCASE.md`](SH
       <br><br>
       教程：使用免费的 Daedalus Orchestrate 技能来编排 AI 编程智能体。
       <br><br>
-      <sub>Kauã Miguel - Dev · 葡萄牙语</sub>
+      <sub>Arquimago · 葡萄牙语</sub>
     </td>
   </tr>
   <tr>
@@ -279,7 +279,7 @@ _暂无条目。_ 用 Daedalus 做出了什么？把它加到 [`SHOWCASE.md`](SH
       <br><br>
       真实开发者工作流，展示 Daedalus 如何融入日常编码。
       <br><br>
-      <sub>Guilherme Dev · 葡萄牙语</sub>
+      <sub>Arquimago · 葡萄牙语</sub>
     </td>
   </tr>
 </table>
@@ -306,46 +306,7 @@ https://github.com/user-attachments/assets/ae3aed75-2ead-43c4-a9ca-fd29d83b7e1d
 <p align="center">
 
   <!-- contributors:start -->
-  <a href="https://github.com/Kc1t"><img src="https://github.com/Kc1t.png?size=100" width="80" height="80" alt="Kc1t" title="Kc1t" /></a>
-  <a href="https://github.com/MiguelSilvaPorto"><img src="https://github.com/MiguelSilvaPorto.png?size=100" width="80" height="80" alt="MiguelSilvaPorto" title="MiguelSilvaPorto" /></a>
-  <a href="https://github.com/HayatoG"><img src="https://github.com/HayatoG.png?size=100" width="80" height="80" alt="HayatoG" title="HayatoG" /></a>
-  <a href="https://github.com/slegarraga"><img src="https://github.com/slegarraga.png?size=100" width="80" height="80" alt="slegarraga" title="slegarraga" /></a>
-  <a href="https://github.com/lucapohl-angel"><img src="https://github.com/lucapohl-angel.png?size=100" width="80" height="80" alt="lucapohl-angel" title="lucapohl-angel" /></a>
-  <a href="https://github.com/1arley"><img src="https://github.com/1arley.png?size=100" width="80" height="80" alt="1arley" title="1arley" /></a>
-  <a href="https://github.com/potatoiscompiled"><img src="https://github.com/potatoiscompiled.png?size=100" width="80" height="80" alt="potatoiscompiled" title="potatoiscompiled" /></a>
-  <a href="https://github.com/GustavoAlmeidaDoNascimento"><img src="https://github.com/GustavoAlmeidaDoNascimento.png?size=100" width="80" height="80" alt="GustavoAlmeidaDoNascimento" title="GustavoAlmeidaDoNascimento" /></a>
-  <a href="https://github.com/Jbnado"><img src="https://github.com/Jbnado.png?size=100" width="80" height="80" alt="Jbnado" title="Jbnado" /></a>
-  <a href="https://github.com/chintanparmar011"><img src="https://github.com/chintanparmar011.png?size=100" width="80" height="80" alt="chintanparmar011" title="chintanparmar011" /></a>
-  <a href="https://github.com/AshSgDe29071999"><img src="https://github.com/AshSgDe29071999.png?size=100" width="80" height="80" alt="AshSgDe29071999" title="AshSgDe29071999" /></a>
-  <a href="https://github.com/sthevan027"><img src="https://github.com/sthevan027.png?size=100" width="80" height="80" alt="sthevan027" title="sthevan027" /></a>
-  <a href="https://github.com/rlevidev"><img src="https://github.com/rlevidev.png?size=100" width="80" height="80" alt="rlevidev" title="rlevidev" /></a>
-  <a href="https://github.com/mapsiva"><img src="https://github.com/mapsiva.png?size=100" width="80" height="80" alt="mapsiva" title="mapsiva" /></a>
-  <a href="https://github.com/moisesz10"><img src="https://github.com/moisesz10.png?size=100" width="80" height="80" alt="moisesz10" title="moisesz10" /></a>
-  <a href="https://github.com/HumbertoCG18"><img src="https://github.com/HumbertoCG18.png?size=100" width="80" height="80" alt="HumbertoCG18" title="HumbertoCG18" /></a>
-  <a href="https://github.com/Bakurin0"><img src="https://github.com/Bakurin0.png?size=100" width="80" height="80" alt="Bakurin0" title="Bakurin0" /></a>
-  <a href="https://github.com/SrAmaral"><img src="https://github.com/SrAmaral.png?size=100" width="80" height="80" alt="SrAmaral" title="SrAmaral" /></a>
-  <a href="https://github.com/diegoliveiraa"><img src="https://github.com/diegoliveiraa.png?size=100" width="80" height="80" alt="diegoliveiraa" title="diegoliveiraa" /></a>
-  <a href="https://github.com/VicktorMS"><img src="https://github.com/VicktorMS.png?size=100" width="80" height="80" alt="VicktorMS" title="VicktorMS" /></a>
-  <a href="https://github.com/rad4manthys"><img src="https://github.com/rad4manthys.png?size=100" width="80" height="80" alt="rad4manthys" title="rad4manthys" /></a>
-  <a href="https://github.com/lucianoschirmer"><img src="https://github.com/lucianoschirmer.png?size=100" width="80" height="80" alt="lucianoschirmer" title="lucianoschirmer" /></a>
-  <a href="https://github.com/lb1192176991-lab"><img src="https://github.com/lb1192176991-lab.png?size=100" width="80" height="80" alt="lb1192176991-lab" title="lb1192176991-lab" /></a>
-  <a href="https://github.com/hgshreyas"><img src="https://github.com/hgshreyas.png?size=100" width="80" height="80" alt="hgshreyas" title="hgshreyas" /></a>
-  <a href="https://github.com/fernando-c-lima"><img src="https://github.com/fernando-c-lima.png?size=100" width="80" height="80" alt="fernando-c-lima" title="fernando-c-lima" /></a>
-  <a href="https://github.com/feejunior"><img src="https://github.com/feejunior.png?size=100" width="80" height="80" alt="feejunior" title="feejunior" /></a>
-  <a href="https://github.com/eudehh"><img src="https://github.com/eudehh.png?size=100" width="80" height="80" alt="eudehh" title="eudehh" /></a>
-  <a href="https://github.com/dudukings1"><img src="https://github.com/dudukings1.png?size=100" width="80" height="80" alt="dudukings1" title="dudukings1" /></a>
-  <a href="https://github.com/davidwallaci"><img src="https://github.com/davidwallaci.png?size=100" width="80" height="80" alt="davidwallaci" title="davidwallaci" /></a>
-  <a href="https://github.com/tomatotomata"><img src="https://github.com/tomatotomata.png?size=100" width="80" height="80" alt="tomatotomata" title="tomatotomata" /></a>
-  <a href="https://github.com/ThiagoSales17"><img src="https://github.com/ThiagoSales17.png?size=100" width="80" height="80" alt="ThiagoSales17" title="ThiagoSales17" /></a>
-  <a href="https://github.com/opedrooz"><img src="https://github.com/opedrooz.png?size=100" width="80" height="80" alt="opedrooz" title="opedrooz" /></a>
-  <a href="https://github.com/devmatheusmota"><img src="https://github.com/devmatheusmota.png?size=100" width="80" height="80" alt="devmatheusmota" title="devmatheusmota" /></a>
-  <a href="https://github.com/JohnPss"><img src="https://github.com/JohnPss.png?size=100" width="80" height="80" alt="JohnPss" title="JohnPss" /></a>
-  <a href="https://github.com/GabrielKLopes"><img src="https://github.com/GabrielKLopes.png?size=100" width="80" height="80" alt="GabrielKLopes" title="GabrielKLopes" /></a>
-  <a href="https://github.com/pinhaum"><img src="https://github.com/pinhaum.png?size=100" width="80" height="80" alt="pinhaum" title="pinhaum" /></a>
-  <a href="https://github.com/floze-the-genius"><img src="https://github.com/floze-the-genius.png?size=100" width="80" height="80" alt="floze-the-genius" title="floze-the-genius" /></a>
-  <a href="https://github.com/claude"><img src="https://github.com/claude.png?size=100" width="80" height="80" alt="claude" title="claude" /></a>
-  <a href="https://github.com/aryansk"><img src="https://github.com/aryansk.png?size=100" width="80" height="80" alt="aryansk" title="aryansk" /></a>
-  <a href="https://github.com/sousaakira"><img src="https://github.com/sousaakira.png?size=100" width="80" height="80" alt="sousaakira" title="sousaakira" /></a>
+  <a href="https://github.com/Arquim4go"><img src="https://github.com/Arquim4go.png?size=100" width="80" height="80" alt="Arquim4go" title="Arquim4go" /></a>
   <!-- contributors:end -->
 </p>
 
@@ -353,13 +314,13 @@ https://github.com/user-attachments/assets/ae3aed75-2ead-43c4-a9ca-fd29d83b7e1d
 
 源代码以 **AGPL-3.0-or-later** 分发。经修改的覆盖衍生作品若被分发，或通过网络向用户提供，必须在相同许可证下提供对应源代码。详见 [`LICENSE`](LICENSE) 与 [`NOTICE`](NOTICE)。
 
-官方托管服务（如同步、备份、计费或云功能）可能是专有的，并单独提供。代码许可证不授予 **Daedalus** 名称、徽标、应用图标或官方品牌的权利。修改后的构建必须使用独立品牌；商业使用 Daedalus 品牌需事先获得 Kauã Miguel 的书面许可。详见
+官方托管服务（如同步、备份、计费或云功能）可能是专有的，并单独提供。代码许可证不授予 **Daedalus** 名称、徽标、应用图标或官方品牌的权利。修改后的构建必须使用独立品牌；商业使用 Daedalus 品牌需事先获得 Arquim4go 的书面许可。详见
 [`TRADEMARK.md`](TRADEMARK.md)。
 
 ## 社区
 
 - 安全报告：[`SECURITY.md`](SECURITY.md)
 - 隐私与数据流：[`docs/PRIVACY.md`](docs/PRIVACY.md)
-- 维护者：[Kc1t](https://github.com/Kc1t)
+- 维护者：[Arquim4go](https://github.com/Arquim4go)
 - 项目：<https://github.com/Arquim4go/daedalus>
 - Bug 与功能请求：<https://github.com/Arquim4go/daedalus/issues>

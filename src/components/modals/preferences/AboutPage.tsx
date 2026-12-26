@@ -9,18 +9,15 @@ import {
   Github,
   GitPullRequest,
   History,
-  Instagram,
   Lightbulb,
-  Linkedin,
   type LucideIcon,
   RotateCcw,
   ScrollText,
   TriangleAlert,
-  Youtube,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
-import creatorPhoto from '../../../assets/creator-kaua-miguel.jpg'
+import creatorPhoto from '../../../assets/default-profile.png'
 import { getThemeIcon } from '../../../lib/appearance/themeIcons'
 import { getLocale, intlLocale, useT } from '../../../lib/i18n'
 import { CURRENT_VERSION, formatReleaseDate } from '../../../lib/platform/changelogData'
@@ -50,10 +47,7 @@ import { SettingsSection } from './primitives'
 const REPO_URL = 'https://github.com/Arquim4go/daedalus'
 
 const CREATOR_LINKS: { label: string; url: string; Icon: LucideIcon }[] = [
-  { label: 'GitHub', url: 'https://github.com/Kc1t', Icon: Github },
-  { label: 'YouTube', url: 'https://www.youtube.com/@kc_1t', Icon: Youtube },
-  { label: 'Instagram', url: 'https://www.instagram.com/kc1t_dev', Icon: Instagram },
-  { label: 'LinkedIn', url: 'https://www.linkedin.com/in/kaua-miguel', Icon: Linkedin },
+  { label: 'GitHub', url: 'https://github.com/Arquim4go', Icon: Github },
 ]
 
 function percentOf(downloaded: number, total: number): number {
@@ -157,8 +151,8 @@ function CreatorSection() {
             draggable={false}
           />
           <div className={about.creatorCopy}>
-            <strong>Kauã Miguel</strong>
-            <span>@kc1t_dev · {t('prefs.aboutCreatorRole')}</span>
+            <strong>Arquimago</strong>
+            <span>@Arquim4go · {t('prefs.aboutCreatorRole')}</span>
             <p>{t('prefs.aboutCreatorBio')}</p>
           </div>
         </div>

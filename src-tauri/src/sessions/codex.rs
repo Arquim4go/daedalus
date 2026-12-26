@@ -465,7 +465,7 @@ mod title_tests {
 
     #[test]
     fn skips_injected_environment_context_and_finds_the_real_prompt() {
-        let env_context = r#"{"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"<environment_context>\n  <cwd>C:\\Users\\kauam</cwd>\n</environment_context>"}]}}"#;
+        let env_context = r#"{"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"<environment_context>\n  <cwd>C:\\Users\\arquimago</cwd>\n</environment_context>"}]}}"#;
         let real_prompt = r#"{"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"oi"}]}}"#;
         assert_eq!(codex_first_user_text(env_context), None);
         assert_eq!(codex_first_user_text(real_prompt).as_deref(), Some("oi"));

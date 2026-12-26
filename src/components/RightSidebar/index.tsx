@@ -3,7 +3,9 @@ import {
   Bot,
   FileText,
   Gauge,
+  GitBranch,
   GitPullRequest,
+  ListTodo,
   Maximize2,
   MessagesSquare,
   PanelRightClose,
@@ -14,8 +16,12 @@ import { useEffect } from 'react'
 
 import { useGsdSyncAvailable } from '../../hooks/useGsdSyncSessions'
 import { useT } from '../../lib/i18n'
-import { sidebarTabLabel } from '../../lib/plugins'
+import { type PluginStorage, sidebarTabLabel } from '../../lib/plugins'
 import { useSidebarViews } from '../../lib/sidebar/viewPlacement'
+import { loadCommitSuggestSettings } from '../../plugins/git-control/commitSuggestSettings'
+import { GitTab } from '../../plugins/git-control/GitTabs'
+import { hydrateTodos } from '../../plugins/todos/store'
+import { TodoSidebar } from '../../plugins/todos/TodoSidebar'
 import { useProjectsStore } from '../../stores/projectsStore'
 import { useUiStore } from '../../stores/uiStore'
 import { ChatToolsPanel } from '../ChatView/ChatToolsPanel'
@@ -29,12 +35,57 @@ import { MarkdownSidebarViewer } from './MarkdownSidebarViewer'
 import { UsageSidebarPanel } from './UsageSidebarPanel'
 import styles from './RightSidebar.module.css'
 
+function localFeatureStorage(namespace: string): PluginStorage {
+  const key = `daedalus.nativeFeature.${namespace}`
+  const readObj = (): Record<string, unknown> => {
+    try {
+      const raw = window.localStorage.getItem(key)
+      const parsed = raw ? JSON.parse(raw) : {}
+      return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : {}
+    } catch {
+      return {}
+    }
+  }
+  const writeObj = (next: Record<string, unknown>) => {
+    try {
+      window.localStorage.setItem(key, JSON.stringify(next))
+    } catch {
+      // ignore storage errors
+    }
+  }
+  return {
+    async read() {
+      return readObj()
+    },
+    async get<T>(field: string, fallback: T): Promise<T> {
+      const data = readObj()
+      return field in data ? (data[field] as T) : fallback
+    },
+    async set(field, value) {
+      const data = readObj()
+      data[field] = value
+      writeObj(data)
+    },
+    async remove(field: string) {
+      const data = readObj()
+      delete data[field]
+      writeObj(data)
+    },
+    async clear() {
+      writeObj({})
+    },
+  }
+}
+
+let nativeFeaturesHydrated = false
+
 export function RightSidebar() {
   const t = useT()
   const mode = useUiStore((state) => state.rightSidebarMode)
   const openMarkdown = useUiStore((state) => state.showMarkdownSidebar)
   const setRightSidebarMode = useUiStore((state) => state.setRightSidebarMode)
   const showGsdSyncSidebar = useUiStore((state) => state.showGsdSyncSidebar)
+  const showTodoSidebar = useUiStore((state) => state.showTodoSidebar)
   const showMcp = useUiStore((state) => state.showMcpSidebar)
   const showPrs = useUiStore((state) => state.showPrsSidebar)
   const showAgents = useUiStore((state) => state.showAgentsSidebar)
@@ -60,12 +111,25 @@ export function RightSidebar() {
   const prsEnabled = preferences.enabledFeatures.prs
   const agentsPanelEnabled = preferences.enabledFeatures.agentsPanel
   const gsdSyncAvailable = useGsdSyncAvailable()
+  useEffect(() => {
+    if (nativeFeaturesHydrated) return
+    nativeFeaturesHydrated = true
+    loadCommitSuggestSettings(localFeatureStorage('git'))
+    const { todos, preferences: prefs } = useProjectsStore.getState()
+    void hydrateTodos(localFeatureStorage('todos'), {
+      todos,
+      storagePath: prefs.todoStoragePath ?? '',
+    })
+  }, [])
+
   // The panel now survives its features being turned off one by one, so a mode whose
   // feature was disabled has to fall back instead of rendering a hidden feature.
   useEffect(() => {
     const modeStillEnabled =
       mode === 'markdown' ||
       mode === 'usage' ||
+      mode === 'git' ||
+      mode === 'todos' ||
       (mode === 'gsdSync' && gsdSyncAvailable) ||
       (mode === 'mcp' && mcpEnabled) ||
       (mode === 'prs' && prsEnabled) ||
@@ -186,6 +250,28 @@ export function RightSidebar() {
         <button
           type="button"
           role="tab"
+          aria-selected={mode === 'todos'}
+          className={`${styles.sidebarTab} ${mode === 'todos' ? styles.sidebarTabActive : ''}`}
+          onClick={showTodoSidebar}
+          title="Todos"
+        >
+          <ListTodo size={14} />
+          <span>Todos</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === 'git'}
+          className={`${styles.sidebarTab} ${mode === 'git' ? styles.sidebarTabActive : ''}`}
+          onClick={() => setRightSidebarMode('git')}
+          title="Git"
+        >
+          <GitBranch size={14} />
+          <span>Git</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
           aria-selected={mode === 'usage'}
           className={`${styles.sidebarTab} ${mode === 'usage' ? styles.sidebarTabActive : ''}`}
           onClick={() => setRightSidebarMode('usage')}
@@ -235,6 +321,15 @@ export function RightSidebar() {
         {mode === 'mcp' && mcpEnabled ? <McpPanel /> : null}
         {mode === 'prs' && prsEnabled ? <PullRequestsSidebar /> : null}
         {mode === 'agents' && agentsPanelEnabled ? <AgentsPanel /> : null}
+        {mode === 'todos' ? <TodoSidebar /> : null}
+        {mode === 'git' ? (
+          <GitTab
+            projectId={activeProject?.id ?? null}
+            cwd={sidebarSubTab?.cwd || sidebarTerminal?.cwd || null}
+            ptyId={sidebarSubTab?.ptyId ?? null}
+            terminalName={sidebarTerminal?.name ?? null}
+          />
+        ) : null}
         {mode === 'usage' ? <UsageSidebarPanel /> : null}
         {mode === 'plugins' ? <PluginsSidebar /> : null}
         {contributedTab ? (

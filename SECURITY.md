@@ -10,7 +10,7 @@ This wording is not a promise that every historical release will receive a fix.
 ## Report a vulnerability privately
 
 **Do not open a public issue, discussion, or pull request for a suspected vulnerability.** Email the
-maintainers at [contact@kc1t.com](mailto:contact@kc1t.com), the project contact already published in
+maintainers at [alofhthecitizen@gmail.com](mailto:alofhthecitizen@gmail.com), the project contact already published in
 [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md).
 
 Include as much of the following as is safe to share:

@@ -16,7 +16,7 @@ describe('runtime messages', () => {
 
   it('interpolates parameters like core messages do', () => {
     const undo = registerMessages('en', { 'plugin.test.greet': 'Hi {name}' })
-    expect(translateDynamic('en', 'plugin.test.greet', { name: 'Kauã' })).toBe('Hi Kauã')
+    expect(translateDynamic('en', 'plugin.test.greet', { name: 'Arquimago' })).toBe('Hi Arquimago')
     undo()
   })
 

@@ -39,14 +39,14 @@ fn plaintext_tokens_move_to_the_keyring_and_leave_the_file() {
     let dir = temp_dir();
     fs::write(
         dir.join(CONFIG_FILE),
-        r#"{"token":"jwt-123","login":"kc1t","plan":"free","last_push_ms":1}"#,
+        r#"{"token":"jwt-123","login":"arquimago","plan":"free","last_push_ms":1}"#,
     )
     .unwrap();
     let store = MemoryStore::default();
 
     let (cfg, token) = load_session_at(&dir, "default", &store).unwrap();
     assert_eq!(token.as_deref(), Some("jwt-123"));
-    assert_eq!(cfg.login.as_deref(), Some("kc1t"));
+    assert_eq!(cfg.login.as_deref(), Some("arquimago"));
     assert_eq!(
         store
             .get("default", SecretKind::CloudSyncToken)
@@ -56,7 +56,7 @@ fn plaintext_tokens_move_to_the_keyring_and_leave_the_file() {
     );
     let rewritten = fs::read_to_string(dir.join(CONFIG_FILE)).unwrap();
     assert!(!rewritten.contains("jwt-123"));
-    assert!(rewritten.contains("kc1t"));
+    assert!(rewritten.contains("arquimago"));
     fs::remove_dir_all(dir).unwrap();
 }
 

@@ -47,6 +47,197 @@ pub(super) fn handle_api(
             &orchestration_snapshot(app, &board).to_string(),
         );
     }
+    if path == "/api/files" && method == "GET" {
+        let cwd = query_value(target, "cwd").unwrap_or_default();
+        let sub = query_value(target, "sub").unwrap_or_default();
+        if cwd.trim().is_empty() {
+            return respond(
+                stream,
+                400,
+                "application/json",
+                r#"{"error":"Missing cwd"}"#,
+            );
+        }
+        let sub_path = std::path::Path::new(sub.trim());
+        if sub_path.is_absolute()
+            || sub_path
+                .components()
+                .any(|c| matches!(c, std::path::Component::ParentDir))
+        {
+            return respond(
+                stream,
+                403,
+                "application/json",
+                r#"{"error":"Invalid path"}"#,
+            );
+        }
+        let base = std::path::PathBuf::from(cwd.trim());
+        let dir = if sub.trim().is_empty() {
+            base
+        } else {
+            base.join(sub_path)
+        };
+        let Ok(read_dir) = std::fs::read_dir(&dir) else {
+            return respond(
+                stream,
+                404,
+                "application/json",
+                r#"{"error":"Directory not found"}"#,
+            );
+        };
+        let mut entries = Vec::new();
+        for entry in read_dir.filter_map(Result::ok) {
+            let name = entry.file_name().to_string_lossy().to_string();
+            if matches!(
+                name.as_str(),
+                "node_modules" | ".git" | "target" | "dist" | ".next" | ".turbo"
+            ) {
+                continue;
+            }
+            let Ok(meta) = entry.metadata() else {
+                continue;
+            };
+            let is_dir = meta.is_dir();
+            let path_str = entry.path().to_string_lossy().to_string();
+            let ext = entry
+                .path()
+                .extension()
+                .and_then(|s| s.to_str())
+                .unwrap_or("")
+                .to_ascii_lowercase();
+            let is_image = matches!(
+                ext.as_str(),
+                "png" | "jpg" | "jpeg" | "webp" | "gif" | "svg" | "bmp"
+            );
+            entries.push(json!({
+                "name": name,
+                "path": path_str,
+                "isDir": is_dir,
+                "size": if is_dir { 0 } else { meta.len() },
+                "isImage": is_image,
+            }));
+        }
+        entries.sort_by(|a, b| {
+            let ad = a["isDir"].as_bool().unwrap_or(false);
+            let bd = b["isDir"].as_bool().unwrap_or(false);
+            bd.cmp(&ad).then_with(|| {
+                a["name"]
+                    .as_str()
+                    .unwrap_or("")
+                    .to_lowercase()
+                    .cmp(&b["name"].as_str().unwrap_or("").to_lowercase())
+            })
+        });
+        entries.truncate(300);
+        return respond_large(
+            stream,
+            200,
+            "application/json",
+            &json!({ "cwd": cwd, "sub": sub, "entries": entries }).to_string(),
+        );
+    }
+    if path == "/api/upload" && method == "POST" {
+        if hub.is_read_only() {
+            return respond(
+                stream,
+                403,
+                "application/json",
+                r#"{"error":"Remote control is in read-only mode"}"#,
+            );
+        }
+        #[derive(Deserialize)]
+        struct UploadPayload {
+            name: String,
+            data: String,
+        }
+        let payload: UploadPayload = serde_json::from_slice(body).map_err(|e| e.to_string())?;
+        let saved = crate::chat::chat_save_attachment(
+            app.clone(),
+            payload.name,
+            payload.data,
+        )?;
+        let info = crate::chat::chat_attachment_info(saved)?;
+        let image = info.get("mime").is_some_and(|v| !v.is_null());
+        return respond(
+            stream,
+            200,
+            "application/json",
+            &json!({
+                "path": info["path"],
+                "name": info["name"],
+                "size": info["size"],
+                "image": image,
+            })
+            .to_string(),
+        );
+    }
+    if path == "/api/file" && method == "GET" {
+        let raw_path = query_value(target, "path").ok_or_else(|| "Missing path".to_string())?;
+        let cwd = query_value(target, "cwd").unwrap_or_default();
+        let cleaned = raw_path
+            .trim()
+            .strip_prefix("file:///")
+            .or_else(|| raw_path.trim().strip_prefix("file://"))
+            .unwrap_or(raw_path.trim());
+        let cleaned = cleaned.split('#').next().unwrap_or(cleaned);
+        let candidate = std::path::PathBuf::from(cleaned);
+        let resolved = if candidate.is_absolute() || cwd.trim().is_empty() {
+            candidate
+        } else {
+            std::path::PathBuf::from(cwd.trim()).join(candidate)
+        };
+        let lower = resolved.to_string_lossy().to_lowercase();
+        let blocked = [
+            ".credentials.json",
+            ".claude.json",
+            "auth.json",
+            "\\.ssh\\",
+            "/.ssh/",
+            "id_rsa",
+            "id_ed25519",
+            "\\.env",
+            "/.env",
+        ]
+        .iter()
+        .any(|needle| lower.contains(needle));
+        if blocked {
+            return respond(
+                stream,
+                403,
+                "application/json",
+                r#"{"error":"Access to sensitive file denied"}"#,
+            );
+        }
+        let Ok(bytes) = std::fs::read(&resolved) else {
+            return respond(
+                stream,
+                404,
+                "application/json",
+                r#"{"error":"File not found"}"#,
+            );
+        };
+        let ext = resolved
+            .extension()
+            .and_then(|s| s.to_str())
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        let content_type = match ext.as_str() {
+            "png" => "image/png",
+            "jpg" | "jpeg" => "image/jpeg",
+            "webp" => "image/webp",
+            "gif" => "image/gif",
+            "svg" => "image/svg+xml",
+            "bmp" => "image/bmp",
+            "ico" => "image/x-icon",
+            "pdf" => "application/pdf",
+            "json" => "application/json; charset=utf-8",
+            "html" | "htm" => "text/html; charset=utf-8",
+            "md" | "txt" | "log" | "csv" | "ts" | "tsx" | "js" | "jsx" | "rs" | "css" | "py"
+            | "lua" | "toml" | "yaml" | "yml" => "text/plain; charset=utf-8",
+            _ => "application/octet-stream",
+        };
+        return respond_asset_bytes(stream, 200, content_type, &bytes);
+    }
     if path == "/api/scrollback" {
         let id = query_value(target, "id").ok_or_else(|| "Missing PTY id".to_string())?;
         if !pty_is_shared(app, &id) {
@@ -88,8 +279,17 @@ pub(super) fn handle_api(
                 let role = item.get("role").and_then(Value::as_str).unwrap_or("");
                 if role == "user" {
                     let text = item.get("text").and_then(Value::as_str).unwrap_or("").trim();
-                    if !text.is_empty() {
-                        messages.push(json!({ "role": "user", "text": text }));
+                    let attachments = item
+                        .get("attachments")
+                        .and_then(Value::as_array)
+                        .cloned()
+                        .unwrap_or_default();
+                    if !text.is_empty() || !attachments.is_empty() {
+                        messages.push(json!({
+                            "role": "user",
+                            "text": text,
+                            "attachments": attachments,
+                        }));
                     }
                 } else if role == "assistant" {
                     let mut parts = Vec::new();
@@ -363,7 +563,11 @@ pub(super) fn handle_api(
         let payload: RemoteMessage = serde_json::from_slice(body).map_err(|e| e.to_string())?;
         let text = sanitize_remote_message(&payload.text);
         let text = text.trim();
-        if text.is_empty() || text.len() > MAX_MESSAGE {
+        let has_attachments = payload
+            .attachments
+            .as_ref()
+            .is_some_and(|list| !list.is_empty());
+        if (text.is_empty() && !has_attachments) || text.len() > MAX_MESSAGE {
             return respond(
                 stream,
                 400,
@@ -386,6 +590,7 @@ pub(super) fn handle_api(
                 json!({
                     "conversationId": conv_id,
                     "text": text,
+                    "attachments": payload.attachments,
                     "deviceId": session_id,
                     "deviceName": device_name,
                 }),
@@ -522,6 +727,8 @@ struct RemoteMessage {
     #[serde(rename = "ptyId")]
     pty_id: String,
     text: String,
+    #[serde(default)]
+    attachments: Option<Vec<Value>>,
 }
 
 #[derive(Deserialize)]

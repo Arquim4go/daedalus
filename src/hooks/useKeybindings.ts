@@ -10,6 +10,7 @@ import {
 import { dropdownMenuOpen, isInsideModal, isInsideTerminal } from '../lib/keyboard/focusTargets'
 import { keybindingsSuspended } from '../lib/keyboard/keybindingSuspension'
 import { focusEmphasisApplies } from '../lib/layout/focusEmphasis'
+import { getVoiceSettings, toggleGlobalDictation } from '../lib/voice/nativeVoice'
 import {
   duplicateTerminal,
   openChatPane,
@@ -243,6 +244,14 @@ export function useKeybindings() {
         e.preventDefault()
         useUiStore.getState().toggleHome()
         return
+      }
+
+      if (ctrl && !e.shiftKey && !e.altKey && (e.key === 'e' || e.key === 'E')) {
+        if (getVoiceSettings().enabled) {
+          e.preventDefault()
+          toggleGlobalDictation()
+          return
+        }
       }
 
       if (ctrl && !e.shiftKey && /^[1-9]$/.test(e.key)) {

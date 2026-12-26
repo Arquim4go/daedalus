@@ -11,11 +11,11 @@ abstract: >-
   and the conversations you move between them. Built with Tauri, Rust, React
   and xterm.js for Windows and Linux.
 authors:
-  - given-names: 'Kauã Miguel'
-    alias: kc1t
-    website: 'https://kc1t.com'
+  - given-names: 'Arquimago'
+    alias: Arquim4go
+    website: 'https://github.com/Arquim4go'
 repository-code: 'https://github.com/Arquim4go/daedalus'
-url: 'https://daedalus-agents.kc1t.com'
+url: 'https://github.com/Arquim4go/daedalus'
 license: AGPL-3.0-or-later
 version: '1.7.8'
 date-released: '2026-12-12'

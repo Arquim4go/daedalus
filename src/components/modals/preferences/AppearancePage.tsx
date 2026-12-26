@@ -1,4 +1,5 @@
-import { Minus, Plus, RotateCcw } from 'lucide-react'
+import { Minus, Plus, RotateCcw, Trash2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 
 import { APP_ICON_OPTIONS, getThemeIcon } from '../../../lib/appearance/themeIcons'
 import { UI_THEME_OPTIONS, useThemeOptions } from '../../../lib/appearance/themes'
@@ -14,6 +15,35 @@ import styles from './PreferencesModal.module.css'
 import { SettingsSection } from './primitives'
 
 const OPACITY_PERCENT = { min: 60, max: 100, step: 5 } as const
+const CUSTOM_THEMES_KEY = 'daedalus.customCssThemes'
+
+type CustomCssTheme = {
+  id: string
+  name: string
+  css: string
+}
+
+function loadCustomCssThemes(): CustomCssTheme[] {
+  try {
+    const raw = window.localStorage.getItem(CUSTOM_THEMES_KEY)
+    const parsed = raw ? JSON.parse(raw) : []
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
+
+function applyCustomCssTag(theme: CustomCssTheme | null) {
+  const existing = document.getElementById('daedalus-custom-theme-style')
+  if (!theme) {
+    existing?.remove()
+    return
+  }
+  const el = existing ?? document.createElement('style')
+  el.id = 'daedalus-custom-theme-style'
+  el.textContent = theme.css
+  if (!el.parentNode) document.head.appendChild(el)
+}
 
 export function AppearancePage() {
   const t = useT()
@@ -35,9 +65,44 @@ export function AppearancePage() {
 
   const shownTheme: Theme = 'elite-pure-black'
   const opacityPercent = Math.round(windowOpacity * 100)
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const [customThemes, setCustomThemes] = useState<CustomCssTheme[]>(loadCustomCssThemes)
+  const [activeCustomId, setActiveCustomId] = useState<string | null>(() => {
+    try {
+      return window.localStorage.getItem(`${CUSTOM_THEMES_KEY}.active`)
+    } catch {
+      return null
+    }
+  })
+
+  useEffect(() => {
+    const found = customThemes.find((item) => item.id === activeCustomId) ?? null
+    applyCustomCssTag(found)
+  }, [activeCustomId, customThemes])
+
+  const saveCustomThemes = (next: CustomCssTheme[], nextActive: string | null) => {
+    setCustomThemes(next)
+    setActiveCustomId(nextActive)
+    try {
+      window.localStorage.setItem(CUSTOM_THEMES_KEY, JSON.stringify(next))
+      if (nextActive) window.localStorage.setItem(`${CUSTOM_THEMES_KEY}.active`, nextActive)
+      else window.localStorage.removeItem(`${CUSTOM_THEMES_KEY}.active`)
+    } catch {
+      // ignore storage errors
+    }
+  }
 
   const chooseTheme = () => {
+    saveCustomThemes(customThemes, null)
     setUiTheme('elite-pure-black')
+  }
+
+  const onImportThemeFile = async (file: File) => {
+    const css = await file.text()
+    const id = `custom-${Date.now()}`
+    const name = file.name.replace(/\.css$/i, '') || 'Tema customizado'
+    const next = [...customThemes, { id, name, css }]
+    saveCustomThemes(next, id)
   }
 
   return (
@@ -60,9 +125,82 @@ export function AppearancePage() {
       >
         <ThemeGrid
           options={UI_THEME_OPTIONS}
-          selected={shownTheme}
+          selected={activeCustomId ? ('' as Theme) : shownTheme}
           onSelect={chooseTheme}
         />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 10 }}>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".css"
+              hidden
+              onChange={(e) => {
+                const f = e.target.files?.[0]
+                e.target.value = ''
+                if (f) void onImportThemeFile(f)
+              }}
+            />
+            <button
+              type="button"
+              className={styles.secondaryButton}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <Plus size={14} />
+              Adicionar tema (.css)
+            </button>
+          </div>
+          {customThemes.map((item) => {
+            const isActive = activeCustomId === item.id
+            return (
+              <div
+                key={item.id}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                  padding: '6px 10px',
+                  borderRadius: 8,
+                  border: `1px solid ${isActive ? 'var(--border-strong)' : 'var(--border-subtle)'}`,
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => saveCustomThemes(customThemes, isActive ? null : item.id)}
+                  style={{
+                    border: 'none',
+                    background: 'transparent',
+                    color: 'var(--fg)',
+                    fontSize: 12,
+                    fontWeight: isActive ? 600 : 400,
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                    flex: 1,
+                  }}
+                >
+                  {item.name} {isActive ? '· Ativo' : ''}
+                </button>
+                <button
+                  type="button"
+                  aria-label="Remover tema"
+                  onClick={() => {
+                    const next = customThemes.filter((tItem) => tItem.id !== item.id)
+                    saveCustomThemes(next, isActive ? null : activeCustomId)
+                  }}
+                  style={{
+                    border: 'none',
+                    background: 'transparent',
+                    color: 'var(--fg-muted)',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Trash2 size={13} />
+                </button>
+              </div>
+            )
+          })}
+        </div>
       </SettingsSection>
 
       <SettingsSection

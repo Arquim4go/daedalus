@@ -269,7 +269,7 @@ export function buildSearchItems(
       target: 'app-creator',
       label: t('prefs.aboutCreatorTitle'),
       description: t('prefs.aboutCreatorDesc'),
-      keywords: 'creator author owner maintainer kc1t kaua miguel criador autor dono 作者 维护者',
+      keywords: 'creator author owner maintainer arquimago criador autor dono 作者 维护者',
     },
     {
       category: 'about',
@@ -294,6 +294,20 @@ export function buildSearchItems(
       description: t('prefs.aboutInfoDesc'),
       keywords:
         'license privacy source code data folder logs licença privacidade código pasta dados 许可证 隐私 源代码 日志',
+    },
+    {
+      category: 'voice',
+      target: 'voice-dictation',
+      label: 'Ditado por voz (Ctrl+E)',
+      description: 'Dite comandos e mensagens no chat ou terminal focado.',
+      keywords: 'voice dictation mic microphone voz ditado microfone ctrl+e jev 语音 听写',
+    },
+    {
+      category: 'voice',
+      target: 'voice-tts',
+      label: 'Leitura em voz alta (TTS)',
+      description: 'Narra automaticamente as respostas dos agentes.',
+      keywords: 'voice tts speech speak narration leitura voz alta falar 语音 朗读',
     },
   ]
 }

@@ -11,10 +11,10 @@
 resumes multiple coding agents (Claude Code, Codex, Copilot CLI, Cursor, OpenCode, and more — full
 list in [`README.md`](README.md)) and shells in parallel, inside a persistent workspace with real
 terminals (PTYs), layouts, themes, history, and RAM control. macOS lives in a separate native
-SwiftUI app: [`Kc1t/daedalus-agents-mac`](https://github.com/Arquim4go/daedalus-mac).
+SwiftUI app: [`Arquim4go/daedalus-mac`](https://github.com/Arquim4go/daedalus-mac).
 
 > Tagline: **Reveal the state of every agent, shell, and project.**
-> Status: functional MVP in polish. Identifier: `com.kc1t.daedalus`.
+> Status: functional MVP in polish. Identifier: `com.arquimago.daedalus`.
 
 ## 2. Commands (from `package.json`)
 

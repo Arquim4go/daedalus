@@ -3187,7 +3187,7 @@ export const ptBR: Record<MessageKey, string> = {
   'prefs.aboutWhatsNew': 'Novidades',
   'prefs.aboutCreatorTitle': 'Feito por',
   'prefs.aboutCreatorDesc': 'O Daedalus é desenhado, construído e mantido por um desenvolvedor.',
-  'prefs.aboutCreatorPhotoAlt': 'Kauã Miguel',
+  'prefs.aboutCreatorPhotoAlt': 'Arquimago',
   'prefs.aboutCreatorRole': 'Criador e mantenedor',
   'prefs.aboutCreatorBio':
     'Constrói o Daedalus em público. Acompanhe para ver as novas versões e vídeos sobre agentes de código.',

@@ -175,7 +175,15 @@ fn handle_http(
     }
 
     if path.starts_with("/api/") {
-        let Some(session_id) = hub.session_id_for(&bearer_token(&head)) else {
+        let header_token = bearer_token(&head);
+        let auth_token = if !header_token.is_empty() {
+            header_token
+        } else if method == "GET" && path == "/api/file" {
+            query_value(target, "token").unwrap_or_default()
+        } else {
+            String::new()
+        };
+        let Some(session_id) = hub.session_id_for(&auth_token) else {
             hub.record_auth_failure(&address);
             return respond(
                 stream,

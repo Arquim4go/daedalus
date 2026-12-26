@@ -1,8 +1,8 @@
 # Daedalus Trademark Policy
 
 The **Daedalus** name, logo, application icon, and other distinctive Daedalus branding
-(collectively, the "Daedalus Marks") identify Kauã Miguel's original project and its
-official releases. Rights in the Daedalus Marks are reserved by Kauã Miguel to the
+(collectively, the "Daedalus Marks") identify Arquimago's original project and its
+official releases. Rights in the Daedalus Marks are reserved by Arquimago to the
 extent provided by applicable law.
 
 ## The code license does not license the brand
@@ -14,12 +14,12 @@ commercial offering.
 
 You may fork, modify, and redistribute the source code under the AGPL, but a
 modified version must use a different name, logo, application icon, and branding
-unless Kauã Miguel gives prior written permission. It must not imply sponsorship,
+unless Arquimago gives prior written permission. It must not imply sponsorship,
 endorsement, affiliation, or official status.
 
 ## Commercial use
 
-Prior written permission from Kauã Miguel is required to market, sell, license,
+Prior written permission from Arquimago is required to market, sell, license,
 or otherwise commercially offer a product or service under the Daedalus Marks. A
 commercial offering based on the code must be independently branded and must
 still comply with the AGPL.
@@ -37,5 +37,5 @@ These references must not be more prominent than the name of your own project an
 must not suggest that your project is official or endorsed. This policy does not
 restrict uses that applicable law permits without authorization.
 
-For trademark permission, contact Kauã Miguel through the official Daedalus
+For trademark permission, contact Arquimago through the official Daedalus
 repository.

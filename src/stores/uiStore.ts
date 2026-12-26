@@ -64,7 +64,17 @@ type ModalKind =
 export type ActiveView = 'home' | 'workspace' | 'agentSandbox' | 'chat'
 /** Open on purpose: plugins contribute right-sidebar tabs at runtime. */
 export type RightSidebarMode =
-  'markdown' | 'gsdSync' | 'mcp' | 'prs' | 'plugins' | 'agents' | 'chat' | 'usage' | (string & {})
+  | 'markdown'
+  | 'gsdSync'
+  | 'mcp'
+  | 'prs'
+  | 'plugins'
+  | 'agents'
+  | 'chat'
+  | 'usage'
+  | 'git'
+  | 'todos'
+  | (string & {})
 export type MarkdownSidebarTab = { path: string; title: string }
 
 export type MemorySample = MemoryStats & {

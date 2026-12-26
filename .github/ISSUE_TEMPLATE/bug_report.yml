@@ -8,7 +8,7 @@ body:
         Thanks for reporting. English or Portuguese are both fine.
 
         This repository is the Windows and Linux app. Bugs in the macOS app go to
-        [Kc1t/daedalus-agents-mac](https://github.com/Arquim4go/daedalus-mac/issues).
+        [Arquim4go/daedalus-mac](https://github.com/Arquim4go/daedalus-mac/issues).
 
   - type: textarea
     id: what-happened

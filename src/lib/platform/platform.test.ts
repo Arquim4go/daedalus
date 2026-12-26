@@ -40,8 +40,8 @@ describe('normalizeCwd', () => {
   })
 
   it('normalizes separators and case only for paths with a drive letter (Windows)', () => {
-    expect(normalizeCwd('C:/Users/Miguel/Project/')).toBe('c:\\users\\miguel\\project')
-    expect(normalizeCwd('C:\\Users\\Miguel\\Project')).toBe('c:\\users\\miguel\\project')
+    expect(normalizeCwd('C:/Users/Arquimago/Project/')).toBe('c:\\users\\arquimago\\project')
+    expect(normalizeCwd('C:\\Users\\Arquimago\\Project')).toBe('c:\\users\\arquimago\\project')
   })
 
   it('keeps case and separators in Unix paths (case-sensitive)', () => {

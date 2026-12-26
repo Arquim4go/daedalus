@@ -6,8 +6,8 @@ This page explains who maintains Daedalus, how decisions are made, and how to ta
 
 | Role | Who | What they do |
 |---|---|---|
-| **Lead maintainer** | [@Kc1t](https://github.com/Kc1t) | Sets the direction, merges pull requests, publishes releases, handles security reports, and manages access to the repository. |
-| **Core maintainers** | [@HayatoG](https://github.com/HayatoG), [@Jbnado](https://github.com/Jbnado) | Contribute code and take part in decisions about larger changes. |
+| **Lead maintainer** | [@Arquim4go](https://github.com/Arquim4go) | Sets the direction, merges pull requests, publishes releases, handles security reports, and manages access to the repository. |
+| **Core maintainers** | [@Arquim4go](https://github.com/Arquim4go) | Contribute code and take part in decisions about larger changes. |
 | **Contributors** | Everyone who opens an issue or a pull request | Report bugs, propose features, and send code, docs, translations and plugins. |
 
 ## How decisions are made

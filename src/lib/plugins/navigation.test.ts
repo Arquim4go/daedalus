@@ -6,7 +6,7 @@ import type { SidebarTabContribution } from './types'
 function view(id: string, side: 'left' | 'right'): SidebarTabContribution {
   return {
     id,
-    pluginId: 'jbnado.hello',
+    pluginId: 'arquimago.hello',
     side,
     label: id,
     icon: null,

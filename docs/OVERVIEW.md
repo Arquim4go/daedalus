@@ -85,6 +85,6 @@ src-tauri/target/release/bundle/
 
 ## Current Scope
 
-Daedalus is currently focused on the local desktop app. Windows is the most tested platform, while Linux builds are supported by the release workflow and need broader real-machine validation. macOS is served by the separate native SwiftUI app, [Kc1t/daedalus-agents-mac](https://github.com/Arquim4go/daedalus-mac).
+Daedalus is currently focused on the local desktop app. Windows is the most tested platform, while Linux builds are supported by the release workflow and need broader real-machine validation. macOS is served by the separate native SwiftUI app, [Arquim4go/daedalus-mac](https://github.com/Arquim4go/daedalus-mac).
 
 Daedalus does not require an Daedalus cloud account. Current first-party and third-party network surfaces, their defaults, and local retention/deletion behavior are documented in [`PRIVACY.md`](PRIVACY.md).

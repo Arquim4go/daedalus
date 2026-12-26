@@ -79,7 +79,15 @@ let ptySize = { ...DEFAULT_PTY_SIZE }
 let pendingWrites = []
 let fontSize = Number(localStorage.getItem(FONT_SIZE_KEY)) || 0
 let autoFitFont = !fontSize
-let chatView = localStorage.getItem(CHAT_VIEW_KEY) === 'terminal' ? 'terminal' : 'messages'
+let chatView =
+  localStorage.getItem(CHAT_VIEW_KEY) === 'terminal'
+    ? 'terminal'
+    : localStorage.getItem(CHAT_VIEW_KEY) === 'files'
+      ? 'files'
+      : 'messages'
+let remoteFilesSub = ''
+let remoteFilesEntries = null
+let remoteFilesError = ''
 let transcript = null
 let transcriptTimer = null
 let transcriptRequest = null
@@ -862,9 +870,64 @@ async function loadScrollback(ptyId) {
   }
 }
 
+const IMAGE_EXT_RE = /\.(png|jpe?g|webp|gif|svg|bmp|ico)(?:[#?].*)?$/i
+const FILE_EXT_RE =
+  /\.(png|jpe?g|webp|gif|svg|bmp|ico|pdf|md|txt|log|json|html?|csv|zip|ts|tsx|js|jsx|py|rs|lua|css|toml|ya?ml)(?:[#?].*)?$/i
+
+function activeRemoteCwd() {
+  const current = sessions.find((s) => s.id === selected)
+  return current?.cwd || ''
+}
+
+function remoteFileUrl(filePath) {
+  const clean = String(filePath ?? '').replace(/&amp;/g, '&')
+  const params = new URLSearchParams({
+    path: clean,
+    cwd: activeRemoteCwd(),
+    token: sessionToken || '',
+  })
+  return `/api/file?${params.toString()}`
+}
+
+function isImagePath(p) {
+  return IMAGE_EXT_RE.test(String(p ?? '').trim())
+}
+
+function isLocalFileHref(href) {
+  const s = String(href ?? '').trim()
+  if (!s || /^https?:\/\//i.test(s) || /^data:/i.test(s)) return false
+  return /^file:\/\//i.test(s) || /^[A-Za-z]:[/\\]/.test(s) || s.startsWith('/') || FILE_EXT_RE.test(s)
+}
+
 function inlineMarkdown(escaped) {
   return escaped
-    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, alt, rawSrc) => {
+      const src = /^https?:\/\//i.test(rawSrc) ? rawSrc : remoteFileUrl(rawSrc)
+      return `<a class="msg-image-link" href="${escapeHtml(src)}" target="_blank" rel="noopener"><img class="msg-image" src="${escapeHtml(src)}" alt="${alt}" loading="lazy" /></a>`
+    })
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label, rawHref) => {
+      if (/^https?:\/\//i.test(rawHref)) {
+        return `<a class="msg-link" href="${escapeHtml(rawHref)}" target="_blank" rel="noopener">${label}</a>`
+      }
+      if (isLocalFileHref(rawHref)) {
+        const url = remoteFileUrl(rawHref)
+        const preview = isImagePath(rawHref)
+          ? `<a class="msg-image-link" href="${escapeHtml(url)}" target="_blank" rel="noopener"><img class="msg-image" src="${escapeHtml(url)}" alt="${label}" loading="lazy" /></a>`
+          : ''
+        return `<a class="msg-file-link" href="${escapeHtml(url)}" target="_blank" rel="noopener">${label}</a>${preview}`
+      }
+      return label
+    })
+    .replace(/`([^`]+)`/g, (_, inner) => {
+      if (isLocalFileHref(inner)) {
+        const url = remoteFileUrl(inner)
+        const preview = isImagePath(inner)
+          ? `<a class="msg-image-link" href="${escapeHtml(url)}" target="_blank" rel="noopener"><img class="msg-image" src="${escapeHtml(url)}" alt="${inner}" loading="lazy" /></a>`
+          : ''
+        return `<a class="msg-file-link" href="${escapeHtml(url)}" target="_blank" rel="noopener"><code>${inner}</code></a>${preview}`
+      }
+      return `<code>${inner}</code>`
+    })
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
 }
 
@@ -963,9 +1026,21 @@ function messageMarkup(message, index, messages) {
       <pre>${escapeHtml(body)}</pre>
     </details>`
   }
+  const attachmentsHtml =
+    Array.isArray(message.attachments) && message.attachments.length > 0
+      ? `<div class="msg-attachments">${message.attachments
+          .map((att) => {
+            const url = remoteFileUrl(att.path)
+            if (att.image) {
+              return `<a class="msg-image-link" href="${escapeHtml(url)}" target="_blank" rel="noopener"><img class="msg-image" src="${escapeHtml(url)}" alt="${escapeHtml(att.name || 'image')}" loading="lazy" /></a>`
+            }
+            return `<a class="msg-file-link" href="${escapeHtml(url)}" target="_blank" rel="noopener">${escapeHtml(att.name || att.path)}</a>`
+          })
+          .join('')}</div>`
+      : ''
   return `<article class="msg" data-role="${escapeHtml(role)}">
     <div class="msg-heading"><span class="msg-role">${escapeHtml(role === 'user' ? t('role.user') : transcript?.agent ? agentName(transcript.agent) : t('role.assistant'))}</span><button class="copy-message" type="button" data-copy-message="${index}" aria-label="${escapeHtml(t('chat.copy'))}">${icons.copy}<span>${escapeHtml(t('chat.copy'))}</span></button></div>
-    <div class="msg-body">${renderMarkdown(message.text)}</div>
+    <div class="msg-body">${renderMarkdown(message.text)}${attachmentsHtml}</div>
   </article>`
 }
 
@@ -993,7 +1068,68 @@ async function copyText(text) {
   }
 }
 
+function notifyMobileAlert() {
+  try {
+    navigator.vibrate?.([90, 40, 90])
+  } catch {
+    // ignore unsupported vibration
+  }
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext
+    if (!AudioCtx) return
+    const ctx = new AudioCtx()
+    const osc = ctx.createOscillator()
+    const gain = ctx.createGain()
+    osc.type = 'sine'
+    osc.frequency.value = 660
+    gain.gain.value = 0.04
+    osc.connect(gain)
+    gain.connect(ctx.destination)
+    osc.start()
+    osc.stop(ctx.currentTime + 0.14)
+    window.setTimeout(() => void ctx.close().catch(() => {}), 250)
+  } catch {
+    // ignore autoplay restriction
+  }
+}
+
+function openRemoteImageModal(url, rawPath) {
+  let modal = document.querySelector('#remote-image-modal')
+  if (modal) modal.remove()
+  modal = document.createElement('div')
+  modal.id = 'remote-image-modal'
+  modal.className = 'remote-image-modal'
+  modal.innerHTML = `<div class="remote-image-bar">
+    <span class="remote-image-name">${escapeHtml(rawPath || url)}</span>
+    <div class="remote-image-actions">
+      <a class="remote-image-btn" href="${escapeHtml(url)}" download>Baixar</a>
+      ${rawPath ? `<button type="button" class="remote-image-btn" data-copy-path>Copiar caminho</button>` : ''}
+      <button type="button" class="remote-image-btn" data-close-img>Fechar</button>
+    </div>
+  </div>
+  <div class="remote-image-stage"><img src="${escapeHtml(url)}" alt="${escapeHtml(rawPath || 'image')}" /></div>`
+  document.body.appendChild(modal)
+  modal.querySelector('[data-close-img]').addEventListener('click', () => modal.remove())
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal || e.target.classList.contains('remote-image-stage')) modal.remove()
+  })
+  const copyBtn = modal.querySelector('[data-copy-path]')
+  if (copyBtn) {
+    copyBtn.addEventListener('click', async () => {
+      await copyText(rawPath)
+      copyBtn.textContent = 'Copiado!'
+    })
+  }
+}
+
 function bindMessageActions(messages) {
+  document.querySelectorAll('.msg-image-link').forEach((link) => {
+    link.addEventListener('click', (event) => {
+      event.preventDefault()
+      const img = link.querySelector('img')
+      openRemoteImageModal(link.getAttribute('href') || img?.src || '', img?.alt || '')
+    })
+  })
   document.querySelectorAll('[data-copy-message]').forEach((button) => {
     button.addEventListener('click', async () => {
       const message = messages[Number(button.dataset.copyMessage)]
@@ -1087,6 +1223,13 @@ async function loadTranscript(ptyId) {
     const lastConversation = [...(data.messages || [])]
       .reverse()
       .find((message) => ['user', 'assistant', 'question'].includes(message.role))
+    if (
+      previousRevision &&
+      data.revision !== previousRevision &&
+      (lastConversation?.role === 'assistant' || lastConversation?.role === 'question')
+    ) {
+      notifyMobileAlert()
+    }
     if (!session.waitingSince && lastConversation?.role === 'user')
       session.waitingSince = Date.now()
     const lastQuestionIndex = (data.messages || [])
@@ -1345,20 +1488,97 @@ function setChatView(next) {
 function composerMarkup() {
   if (readOnly)
     return `<aside class="read-only-notice">${icons.info}<p>${t('chat.readOnly')}</p></aside>`
+  const isChatMode = String(selected || '').startsWith('chat:')
   const placeholder = supportsMessages()
     ? t('chat.agentPlaceholder', { agent: agentName(findChat(selected)?.agent) })
     : t('chat.sendPlaceholder')
-  return `<div class="composer-wrap"><form class="composer" id="composer">
+  return `<div class="composer-wrap"><div class="remote-attachments" id="remote-attachments"></div><form class="composer" id="composer">
+    ${isChatMode ? `<input type="file" id="remote-upload" multiple hidden /><button class="attach-button" id="remote-attach-btn" type="button" title="Anexar foto/arquivo" aria-label="Anexar foto/arquivo">📎</button>` : ''}
     <label class="sr-only" for="message">${escapeHtml(placeholder)}</label><textarea id="message" rows="1" autocomplete="off" aria-describedby="composer-error composer-hint" placeholder="${escapeHtml(placeholder)}">${escapeHtml(chatSession().draft)}</textarea>
     <button class="send-button" type="submit" aria-label="${t('chat.send')}"><span class="send-icon">${icons.send}</span><span class="send-loader" aria-hidden="true"></span></button>
     <p class="composer-error" id="composer-error" role="alert"></p><p class="composer-hint" id="composer-hint">${t('chat.mobileHint')}</p>
   </form></div>`
 }
 
-function viewSwitchMarkup() {
+function viewSwitchMarkup(isChatMode = false) {
   const option = (view, label) =>
     `<button type="button" data-view="${view}"${chatView === view ? ' class="is-active" aria-pressed="true"' : ' aria-pressed="false"'}>${escapeHtml(label)}</button>`
-  return `<div class="view-switch" role="group" aria-label="${t('chat.viewLabel')}">${option('messages', t('chat.viewMessages'))}${option('terminal', t('chat.viewTerminal'))}</div>`
+  return `<div class="view-switch" role="group" aria-label="${t('chat.viewLabel')}">${option('messages', t('chat.viewMessages'))}${isChatMode ? '' : option('terminal', t('chat.viewTerminal'))}${option('files', 'Arquivos')}</div>`
+}
+
+function formatFileSize(bytes) {
+  if (!bytes) return ''
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
+async function loadRemoteFiles(sub = '') {
+  const cwd = activeRemoteCwd()
+  remoteFilesSub = sub
+  remoteFilesError = ''
+  remoteFilesEntries = null
+  renderRemoteFiles()
+  if (!cwd) {
+    remoteFilesError = 'Pasta do projeto indisponível.'
+    renderRemoteFiles()
+    return
+  }
+  try {
+    const data = await api(`/api/files?cwd=${encodeURIComponent(cwd)}&sub=${encodeURIComponent(sub)}`)
+    remoteFilesEntries = data.entries || []
+  } catch (err) {
+    remoteFilesError = err.message || 'Falha ao listar arquivos.'
+  }
+  renderRemoteFiles()
+}
+
+function renderRemoteFiles() {
+  const host = document.querySelector('#remote-files-list')
+  if (!host) return
+  if (remoteFilesError) {
+    host.innerHTML = `<p class="messages-notice">${escapeHtml(remoteFilesError)}</p>`
+    return
+  }
+  if (!remoteFilesEntries) {
+    host.innerHTML = `<p class="messages-notice">Carregando arquivos...</p>`
+    return
+  }
+  const upRow = remoteFilesSub
+    ? `<button type="button" class="remote-file-row" data-dir-up><span>📁 ..</span><span>Voltar</span></button>`
+    : ''
+  const rows = remoteFilesEntries
+    .map((entry) => {
+      if (entry.isDir) {
+        const nextSub = remoteFilesSub ? `${remoteFilesSub}/${entry.name}` : entry.name
+        return `<button type="button" class="remote-file-row" data-dir="${escapeHtml(nextSub)}"><span>📁 ${escapeHtml(entry.name)}</span><span>Pasta</span></button>`
+      }
+      const url = remoteFileUrl(entry.path)
+      return `<a class="remote-file-row" href="${escapeHtml(url)}" target="_blank" rel="noopener" data-file-path="${escapeHtml(entry.path)}" data-is-image="${entry.isImage ? '1' : '0'}"><span>${entry.isImage ? '🖼️' : '📄'} ${escapeHtml(entry.name)}</span><span>${escapeHtml(formatFileSize(entry.size))}</span></a>`
+    })
+    .join('')
+  host.innerHTML = upRow + (rows || `<p class="messages-notice">Pasta vazia.</p>`)
+  const upBtn = host.querySelector('[data-dir-up]')
+  if (upBtn) {
+    upBtn.addEventListener('click', () => {
+      const parts = remoteFilesSub.split('/').filter(Boolean)
+      parts.pop()
+      void loadRemoteFiles(parts.join('/'))
+    })
+  }
+  host.querySelectorAll('[data-dir]').forEach((btn) => {
+    btn.addEventListener('click', () => void loadRemoteFiles(btn.dataset.dir))
+  })
+  host.querySelectorAll('[data-is-image="1"]').forEach((link) => {
+    link.addEventListener('click', (e) => {
+      e.preventDefault()
+      openRemoteImageModal(link.getAttribute('href') || '', link.dataset.filePath || '')
+    })
+  })
+}
+
+function filesPaneMarkup() {
+  return `</header><div class="remote-files-wrap" id="remote-files-list"></div>`
 }
 
 function terminalPaneMarkup() {
@@ -1390,12 +1610,13 @@ function renderChat() {
   disposeTerminal()
   stopTranscriptPolling()
   const isChatMode = String(selected || '').startsWith('chat:')
+  const showFiles = chatView === 'files'
   const showTerminal = !isChatMode && chatView === 'terminal'
   app.innerHTML = `<div class="app-frame chat-frame">
     <header class="topbar chat-topbar"><button class="icon-button back-button" id="back" type="button" aria-label="${t('common.back')}">${icons.arrowLeft}</button><div class="chat-title"><strong>${escapeHtml(chat.name)}</strong><span>${escapeHtml(t('chat.context', { project: chat.projectName || t('home.workspace'), agent: agentName(chat.agent) }))}</span></div>${connectionPill()}</header>
-    <main class="page chat-page"><section class="terminal-shell" data-view="${showTerminal ? 'terminal' : 'messages'}">
-      <header class="terminal-heading">${isChatMode ? '' : viewSwitchMarkup()}
-      ${showTerminal ? terminalPaneMarkup() : messagesPaneMarkup()}
+    <main class="page chat-page"><section class="terminal-shell" data-view="${showFiles ? 'files' : showTerminal ? 'terminal' : 'messages'}">
+      <header class="terminal-heading">${viewSwitchMarkup(isChatMode)}
+      ${showFiles ? filesPaneMarkup() : showTerminal ? terminalPaneMarkup() : messagesPaneMarkup()}
     </section>${composerMarkup()}</main>
   </div>`
   rendered = true
@@ -1409,6 +1630,10 @@ function renderChat() {
     .forEach((button) => button.addEventListener('click', () => setChatView(button.dataset.view)))
   if (!readOnly) bindComposer()
   setConnectionState(connectionState)
+  if (showFiles) {
+    void loadRemoteFiles(remoteFilesSub)
+    return
+  }
   if (showTerminal) {
     document.querySelector('#latest').addEventListener('click', () => scrollTerminalToEnd())
     document
@@ -1481,11 +1706,12 @@ function updateComposer() {
   // With an empty box the button doubles as "send now" for a message Claude
   // Code queued while busy (its ctrl+x ctrl+s, which a phone cannot type).
   const sendNow = !input.value.trim() && canSendNow()
+  const hasAttachments = (session.attachments || []).length > 0
   button.disabled =
     session.sending ||
     session.ended ||
     connectionState !== 'live' ||
-    (!input.value.trim() && !sendNow) ||
+    (!input.value.trim() && !hasAttachments && !sendNow) ||
     (chatView === 'messages' && supportsMessages() && !transcript && !sendNow)
   button.classList.toggle('is-loading', session.sending)
   button.setAttribute('aria-label', t(session.sending ? 'chat.sending' : 'chat.send'))
@@ -1553,12 +1779,114 @@ function bindComposer() {
     persistDraft(ptyId, session.draft)
     session.error = ''
     updateComposer()
-    autoGrow()
+    const renderRemoteAttachments = () => {
+    const host = document.querySelector('#remote-attachments')
+    if (!host) return
+    const list = session.attachments || []
+    host.innerHTML = list
+      .map(
+        (att, i) =>
+          `<span class="remote-attach-chip">${att.image ? '🖼️' : '📎'} ${escapeHtml(att.name)} <button type="button" data-rm-att="${i}">×</button></span>`,
+      )
+      .join('')
+    host.querySelectorAll('[data-rm-att]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        session.attachments.splice(Number(btn.dataset.rmAtt), 1)
+        renderRemoteAttachments()
+        updateComposer()
+      })
+    })
+  }
+  const attachBtn = document.querySelector('#remote-attach-btn')
+  const fileInput = document.querySelector('#remote-upload')
+  if (attachBtn && fileInput) {
+    attachBtn.addEventListener('click', () => fileInput.click())
+    fileInput.addEventListener('change', async () => {
+      const files = Array.from(fileInput.files || [])
+      fileInput.value = ''
+      if (!files.length) return
+      session.attachments = session.attachments || []
+      for (const file of files) {
+        try {
+          const dataUrl = await new Promise((resolve, reject) => {
+            const reader = new FileReader()
+            reader.onload = () => resolve(String(reader.result || ''))
+            reader.onerror = () => reject(reader.error)
+            reader.readAsDataURL(file)
+          })
+          const base64 = dataUrl.slice(dataUrl.indexOf(',') + 1)
+          const saved = await api('/api/upload', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name: file.name || 'upload.png', data: base64 }),
+          })
+          session.attachments.push(saved)
+        } catch (err) {
+          session.error = err.message || 'Falha no upload.'
+        }
+      }
+      renderRemoteAttachments()
+      updateComposer()
+    })
+  }
+  renderRemoteAttachments()
+  autoGrow()
   })
   input.addEventListener('focus', () => {
     window.scrollTo(0, 0)
     window.requestAnimationFrame(() => scrollTerminalToEnd())
   })
+  const renderRemoteAttachments = () => {
+    const host = document.querySelector('#remote-attachments')
+    if (!host) return
+    const list = session.attachments || []
+    host.innerHTML = list
+      .map(
+        (att, i) =>
+          `<span class="remote-attach-chip">${att.image ? '🖼️' : '📎'} ${escapeHtml(att.name)} <button type="button" data-rm-att="${i}">×</button></span>`,
+      )
+      .join('')
+    host.querySelectorAll('[data-rm-att]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        session.attachments.splice(Number(btn.dataset.rmAtt), 1)
+        renderRemoteAttachments()
+        updateComposer()
+      })
+    })
+  }
+  const attachBtn = document.querySelector('#remote-attach-btn')
+  const fileInput = document.querySelector('#remote-upload')
+  if (attachBtn && fileInput) {
+    attachBtn.addEventListener('click', () => fileInput.click())
+    fileInput.addEventListener('change', async () => {
+      const files = Array.from(fileInput.files || [])
+      fileInput.value = ''
+      if (!files.length) return
+      session.attachments = session.attachments || []
+      for (const file of files) {
+        try {
+          const dataUrl = await new Promise((resolve, reject) => {
+            const reader = new FileReader()
+            reader.onload = () => resolve(String(reader.result || ''))
+            reader.onerror = () => reject(reader.error)
+            reader.readAsDataURL(file)
+          })
+          const base64 = dataUrl.slice(dataUrl.indexOf(',') + 1)
+          const saved = await api('/api/upload', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name: file.name || 'upload.png', data: base64 }),
+          })
+          session.attachments.push(saved)
+        } catch (err) {
+          session.error = err.message || 'Falha no upload.'
+        }
+      }
+      renderRemoteAttachments()
+      updateComposer()
+    })
+  }
+  renderRemoteAttachments()
   autoGrow()
   updateComposer()
   input.addEventListener('keydown', (event) => {
@@ -1575,12 +1903,13 @@ function bindComposer() {
   form.addEventListener('submit', async (event) => {
     event.preventDefault()
     const text = input.value.trim()
-    if (!text && canSendNow(ptyId) && !session.sending && connectionState === 'live') {
+    const outgoingAttachments = [...(session.attachments || [])]
+    if (!text && !outgoingAttachments.length && canSendNow(ptyId) && !session.sending && connectionState === 'live') {
       await sendQueuedNow(ptyId, session)
       return
     }
     if (
-      !text ||
+      (!text && !outgoingAttachments.length) ||
       session.sending ||
       session.ended ||
       connectionState !== 'live' ||
@@ -1606,13 +1935,15 @@ function bindComposer() {
       await api('/api/message', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ptyId, text }),
+        body: JSON.stringify({ ptyId, text, attachments: outgoingAttachments }),
         signal: request.signal,
       })
       pending.sending = false
       session.pending = session.pending.filter((item) => !item.answered)
       session.waitingSince = session.pending.length ? Date.now() : 0
       session.draft = ''
+      session.attachments = []
+      renderRemoteAttachments()
       persistDraft(ptyId, '')
       if (selected === ptyId) {
         const currentInput = document.querySelector('#message')

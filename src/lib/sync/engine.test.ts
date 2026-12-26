@@ -228,14 +228,14 @@ describe('runSync', () => {
     await device(
       server,
       'PC-A',
-      fakeHost({ projects: [makeProject({ id: 'a1', githubUrl: 'https://github.com/kc1t/app' })] }),
+      fakeHost({ projects: [makeProject({ id: 'a1', githubUrl: 'https://github.com/arquimago/app' })] }),
     ).sync()
     const b = device(
       server,
       'PC-B',
       fakeHost({
         projects: [makeProject({ id: 'b1', name: 'app', defaultCwd: 'D:\\app' })],
-        remotes: { 'D:\\app': 'git@github.com:Kc1t/app.git' },
+        remotes: { 'D:\\app': 'git@github.com:Arquimago/app.git' },
       }),
     )
     await b.sync()

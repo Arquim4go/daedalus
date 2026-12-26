@@ -2697,7 +2697,7 @@ export const zhCN: Partial<Record<MessageKey, string>> = {
   'prefs.aboutWhatsNew': '新功能',
   'prefs.aboutCreatorTitle': '作者',
   'prefs.aboutCreatorDesc': 'Daedalus 由一位开发者设计、开发和维护。',
-  'prefs.aboutCreatorPhotoAlt': 'Kauã Miguel',
+  'prefs.aboutCreatorPhotoAlt': 'Arquimago',
   'prefs.aboutCreatorRole': '创建者与维护者',
   'prefs.aboutCreatorBio': '公开开发 Daedalus。关注即可获取新版本和关于编程代理的视频。',
   'prefs.aboutOlderTitle': '旧版本',

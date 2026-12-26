@@ -15,6 +15,7 @@ export type CategoryId =
   | 'tutorials'
   | 'about'
   | 'remoteControl'
+  | 'voice'
 
 export type Category = {
   id: CategoryId

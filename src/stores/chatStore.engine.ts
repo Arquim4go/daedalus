@@ -16,6 +16,7 @@ import {
 } from '../lib/chat/chatStream'
 import { getLocale, translate } from '../lib/i18n'
 import { notifyAgentDone } from '../lib/platform/notifications'
+import { speakReplyIfEnabled } from '../lib/voice/nativeVoice'
 import {
   type ChatExit,
   chatStart,
@@ -166,7 +167,6 @@ export function createChatEngine({ set, get, update, updateStream }: ChatEngineC
     const conv = get().conversations.find((item) => item.id === id)
     const last = conv?.messages.at(-1)
     if (!conv || last?.role !== 'assistant' || last.interrupted) return
-    if (isWatching(id)) return
     const locale = getLocale()
     const reply = last.blocks
       .filter((block) => block.kind === 'text')
@@ -174,6 +174,8 @@ export function createChatEngine({ set, get, update, updateStream }: ChatEngineC
       .join(' ')
       .replace(/\s+/g, ' ')
       .trim()
+    if (reply && !last.error) speakReplyIfEnabled(reply)
+    if (isWatching(id)) return
     const body = last.error
       ? `${conv.title} · ${last.error}`
       : reply

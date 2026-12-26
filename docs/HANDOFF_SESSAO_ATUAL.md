@@ -183,7 +183,7 @@ Frontend: `src/components/modals/EditProjectModal.tsx`,
 
 ## Onde está o plano desta sessão
 
-`C:\Users\miguel.porto\.claude\plans\estou-fazendo-uma-busca-declarative-goose.md`
+`C:\Users\arquimago\.claude\plans\estou-fazendo-uma-busca-declarative-goose.md`
 — plano aprovado cobrindo as correções B.1–B.5 do EditProjectModal (a parte C, dos
 bugs de migração, foi trabalho posterior ao plano, direto sob pedido do dono
 testando ao vivo).

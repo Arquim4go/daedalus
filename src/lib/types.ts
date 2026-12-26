@@ -424,7 +424,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   viewPlacements: {},
   spotifyClientId: '',
   spotifyClientSecret: '',
-  discordRichPresenceEnabled: false,
+  discordRichPresenceEnabled: true,
   usageAccess: {
     claude: false,
     codex: false,

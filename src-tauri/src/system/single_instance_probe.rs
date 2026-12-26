@@ -112,20 +112,20 @@ mod tests {
     #[test]
     fn appends_single_instance_subname() {
         assert_eq!(
-            dbus_name("com.kc1t.daedalus"),
-            "com.kc1t.daedalus.SingleInstance"
+            dbus_name("com.arquimago.daedalus"),
+            "com.arquimago.daedalus.SingleInstance"
         );
         assert_eq!(
-            dbus_name("com.kc1t.daedalus.dev"),
-            "com.kc1t.daedalus.dev.SingleInstance"
+            dbus_name("com.arquimago.daedalus.dev"),
+            "com.arquimago.daedalus.dev.SingleInstance"
         );
     }
 
     #[test]
     fn path_mirrors_plugin_derivation() {
         assert_eq!(
-            dbus_path("com.kc1t.daedalus.SingleInstance"),
-            "/com/kc1t/daedalus/SingleInstance"
+            dbus_path("com.arquimago.daedalus.SingleInstance"),
+            "/com/Arquim4go/daedalus/SingleInstance"
         );
     }
 
@@ -140,6 +140,6 @@ mod tests {
     #[test]
     fn path_is_always_rooted() {
         assert_eq!(dbus_path("a.b"), "/a/b");
-        assert!(dbus_path(&dbus_name("com.kc1t.daedalus")).starts_with('/'));
+        assert!(dbus_path(&dbus_name("com.arquimago.daedalus")).starts_with('/'));
     }
 }

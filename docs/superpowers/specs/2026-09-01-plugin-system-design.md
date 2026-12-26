@@ -179,7 +179,7 @@ CSS, and JSON, which is what makes install-from-a-link viable.
   "name": "Git",
   "version": "1.0.0",
   "apiVersion": 1,
-  "publisher": "kc1t",
+  "publisher": "arquimago",
   "repository": "https://github.com/Arquim4go/daedalus-plugin-git",
   "license": "MIT",
   "engines": { "daedalus": "^1.7.0" },

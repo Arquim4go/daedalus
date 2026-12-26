@@ -14,7 +14,7 @@ vi.mock('../tauri/misc', () => ({
   exportProfileBackup: vi.fn(async () => EMPTY_REPORT),
   importBackup: vi.fn(async () => ({
     localStorage: { 'promptHistory:pty-1': '["npm test"]' },
-    profileName: 'Kc1t',
+    profileName: 'Arquimago',
   })),
 }))
 

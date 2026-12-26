@@ -84,7 +84,7 @@ Notable user-facing changes to **Daedalus** are documented here. The format is b
   their Open in VS Code buttons instead of a generic code icon.
 - **Voice is now a separate download, used only by voice plugins.** Speech recognition, text to
   speech and model downloads moved out of Daedalus into a separate voice engine
-  ([`Kc1t/daedalus-voice-engine`](https://github.com/Arquim4go/daedalus-voice-engine)). Daedalus downloads it
+  ([`Arquim4go/daedalus-voice-engine`](https://github.com/Arquim4go/daedalus-voice-engine)). Daedalus downloads it
   the first time a voice plugin needs it, checks its signature, and shows a notice while it does.
   The engine runs only while voice is in use and closes after 10 idle minutes, so Daedalus is about
   29 MB smaller and uses about 20 MB less memory when nobody speaks. The microphone button in the
@@ -860,7 +860,7 @@ Blocked-agent dots now breathe by scaling and fading the dot itself instead of g
   `playbook`, `phase` and `facts` to pick each worker's agent, model, effort, read-only mode and
   worktree from the playbook and the active profile. The board and worker panes show the phase.
 - **Voice plugin.** A new plugin in the catalogue, [Voice](https://github.com/Arquim4go/daedalus-voice),
-  brings the voice conversation from #336 by @SrAmaral: talk to an agent tab, hear its progress and
+  brings the voice conversation from #336 by @Arquim4go: talk to an agent tab, hear its progress and
   replies, answer permission prompts by voice, and follow along in the floating HUD. Its settings sit
   under Preferences → Voice.
 - **Voice conversation plugin support.** Plugins can submit prompts safely, focus background agent
@@ -1343,7 +1343,7 @@ Blocked-agent dots now breathe by scaling and fading the dot itself instead of g
   longer presses its first button, and Esc on an open select closes only the select instead of the
   whole Settings window.
 - **The orchestration skill is now `daedalus` v21,** vendored from
-  [`Kc1t/daedalus-orchestrate-skill`](https://github.com/Arquim4go/daedalus): a playbook
+  [`Arquim4go/daedalus-orchestrate-skill`](https://github.com/Arquim4go/daedalus): a playbook
   editor and HTML reports, real quota checks with a stop line, a freestyle mode that only watches
   cost, and playbook conditions on a model's price (`price-above`) and the spend so far
   (`spent-above`). Installing it replaces an `daedalus-orchestrate` copy that Daedalus installed; a folder you made
@@ -2282,7 +2282,7 @@ preferences; and three new agents — **Cursor CLI**, **Kiro CLI** and plain **W
 
 - **Open-source and brand terms clarified.** Daedalus remains licensed under
   AGPL-3.0-or-later so covered derivatives stay open source, while the Daedalus name,
-  logo, application icon, and official branding are expressly reserved to Kauã Miguel.
+  logo, application icon, and official branding are expressly reserved to Arquimago.
   Modified builds must use independent branding, and commercial use of the Daedalus
   brand requires prior written permission.
 

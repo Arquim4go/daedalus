@@ -3,12 +3,12 @@ use super::{encode_cwd_for_claude, matching_project_dirs, CLAUDE_DIR_NAME_LIMIT}
 #[test]
 fn folds_spaces_underscores_and_punctuation() {
     assert_eq!(
-        encode_cwd_for_claude(r"D:\kauam\Documents\Github\Projects\Daedalus Game"),
-        "D--kauam-Documents-Github-Projects-Daedalus-Game"
+        encode_cwd_for_claude(r"D:\arquimago\Documents\Github\Projects\Daedalus Game"),
+        "D--arquimago-Documents-Github-Projects-Daedalus-Game"
     );
     assert_eq!(
-        encode_cwd_for_claude(r"D:\kauam\Documents\Github\Verzel\app_cartao_avenida"),
-        "D--kauam-Documents-Github-Verzel-app-cartao-avenida"
+        encode_cwd_for_claude(r"D:\arquimago\Documents\Github\Verzel\app_cartao_avenida"),
+        "D--arquimago-Documents-Github-Verzel-app-cartao-avenida"
     );
     assert_eq!(encode_cwd_for_claude("/srv/a@b+c#(d)"), "-srv-a-b-c--d-");
 }
