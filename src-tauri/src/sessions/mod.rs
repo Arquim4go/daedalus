@@ -1,5 +1,6 @@
 //! Session discovery and tracking per agent provider (Claude, Codex, OpenCode, Cursor, Antigravity).
 
+pub(crate) mod all_external;
 pub(crate) mod antigravity;
 pub(crate) mod claude;
 pub(crate) mod codex;

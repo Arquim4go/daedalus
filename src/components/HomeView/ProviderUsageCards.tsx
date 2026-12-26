@@ -64,7 +64,18 @@ function ExtraClaudeAccountsList({
                 />
               </>
             ) : (
-              <span className={styles.extraAccountUnavailable}>{t('widget.usageUnavailable')}</span>
+              <span
+                className={styles.extraAccountUnavailable}
+                style={
+                  account.authStatus === 'expired' || account.authStatus === 'unauthorized'
+                    ? { color: '#f87171' }
+                    : undefined
+                }
+              >
+                {account.authStatus === 'expired' || account.authStatus === 'unauthorized'
+                  ? t('prefs.accountVaultStatusExpired')
+                  : t('widget.usageUnavailable')}
+              </span>
             )}
           </div>
         )
@@ -114,7 +125,18 @@ function ExtraCodexAccountsList({
                 />
               </>
             ) : (
-              <span className={styles.extraAccountUnavailable}>{t('widget.usageUnavailable')}</span>
+              <span
+                className={styles.extraAccountUnavailable}
+                style={
+                  account.authStatus === 'expired' || account.authStatus === 'unauthorized'
+                    ? { color: '#f87171' }
+                    : undefined
+                }
+              >
+                {account.authStatus === 'expired' || account.authStatus === 'unauthorized'
+                  ? t('prefs.accountVaultStatusExpired')
+                  : t('widget.usageUnavailable')}
+              </span>
             )}
           </div>
         )

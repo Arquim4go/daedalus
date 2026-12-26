@@ -101,6 +101,20 @@ export async function listClaudeSessions(cwd: string): Promise<ClaudeSessionMeta
   return invoke<ClaudeSessionMeta[]>('list_claude_sessions', { cwd })
 }
 
+export type ExternalChatSession = {
+  agent: 'claude' | 'codex'
+  sessionId: string
+  cwd: string
+  projectName: string
+  title: string
+  modifiedAtMs: number
+  configDir: string | null
+}
+
+export async function listAllExternalSessions(): Promise<ExternalChatSession[]> {
+  return invoke<ExternalChatSession[]>('list_all_external_sessions')
+}
+
 export async function getClaudeSessionTitle(
   cwd: string,
   sessionId: string,

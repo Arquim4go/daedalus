@@ -10,6 +10,7 @@ import { conversationById } from '../../stores/chatStore.records'
 import { useProjectsStore } from '../../stores/projectsStore'
 import styles from './ChatGridPane.module.css'
 import { ChatPane } from './ChatPane'
+import { ChatSessionsSidebar } from './ChatSessionsSidebar'
 import { useVisibleProjects } from './useVisibleProjects'
 
 export function ChatGridPane({ projectId, terminal, paneDragEnabled = true }: PaneProps) {
@@ -89,6 +90,7 @@ export function ChatGridPane({ projectId, terminal, paneDragEnabled = true }: Pa
       ref={setRefs}
       className={`${styles.gridPane} ${draggable.isDragging ? styles.gridPaneDragging : ''} ${droppable.isOver && !draggable.isDragging ? styles.gridPaneDrop : ''}`}
     >
+      <ChatSessionsSidebar projects={projects} targetPane={terminal.id} />
       <ChatPane pane={terminal.id} projects={projects} embedded dragHandle={dragHandle} />
     </div>
   )

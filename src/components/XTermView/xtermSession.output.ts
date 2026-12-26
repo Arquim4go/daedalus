@@ -1,4 +1,5 @@
 import { registerTerminalOutput, type TerminalOutputRegistration } from './terminalOutputScheduler'
+import { viewportDistanceFromBottom } from './terminalViewport'
 import { trimPendingWrites } from './terminalWrite'
 import type { XtermSessionScope } from './xtermSession.types'
 
@@ -31,11 +32,20 @@ export function createXtermOutputQueue(scope: XtermSessionScope): XtermOutputQue
     if (!output) return 0
     try {
       const isLastQueuedWrite = state.pendingWriteLength === 0
+      const wasNearBottom = viewportDistanceFromBottom(terminal) <= 5
       terminal.write(
         output,
-        isLastQueuedWrite
+        isLastQueuedWrite || wasNearBottom
           ? () => {
-              if (state.disposed || state.pendingWriteLength > 0) return
+              if (state.disposed) return
+              if (wasNearBottom) {
+                try {
+                  terminal.scrollToBottom()
+                } catch {
+                  /* ignore if disposed */
+                }
+              }
+              if (!isLastQueuedWrite || state.pendingWriteLength > 0) return
               const resolvers = state.pendingWriteDrainResolvers
               state.pendingWriteDrainResolvers = []
               resolvers.forEach((resolve) => resolve())

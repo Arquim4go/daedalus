@@ -515,6 +515,7 @@ pub fn run() {
             integrations::spotify::spotify_get_current,
             sessions::claude::snapshot_claude_sessions,
             sessions::claude::claude_session_exists,
+            sessions::all_external::list_all_external_sessions,
             sessions::claude::list_claude_sessions,
             sessions::claude::get_claude_session_title,
             sessions::claude::get_claude_activity,

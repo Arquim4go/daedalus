@@ -28,6 +28,7 @@ export type ChatSessionImport = {
   sessionId: string
   title?: string
   gridId?: string
+  claudeConfigDir?: string
 }
 
 export type ProcessInfo = { model: string; permissionMode: ChatPermissionMode; effort: string }

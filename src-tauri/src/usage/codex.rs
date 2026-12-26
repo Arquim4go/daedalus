@@ -60,6 +60,7 @@ pub struct CodexAccountUsage {
     pub label: String,
     pub email: Option<String>,
     pub usage: Option<CodexUsage>,
+    pub auth_status: String,
 }
 
 fn resolve_codex() -> Option<std::path::PathBuf> {
@@ -281,9 +282,20 @@ async fn wham_get(url: &str, token: &str, account_id: Option<&str>) -> Result<Va
 /// One JSON-RPC call against a short-lived `codex app-server`; returns its `result`.
 /// Blocking — run via `spawn_blocking`.
 fn app_server_call(method: &str, params: Option<Value>) -> Result<Value, String> {
+    app_server_call_for_dir(method, params, None)
+}
+
+fn app_server_call_for_dir(
+    method: &str,
+    params: Option<Value>,
+    config_dir: Option<&str>,
+) -> Result<Value, String> {
     let exe = resolve_codex().ok_or_else(|| "codex_not_found".to_string())?;
 
     let mut command = crate::process::child_env::command(exe);
+    if let Some(dir) = config_dir.map(str::trim).filter(|s| !s.is_empty()) {
+        command.env("CODEX_HOME", dir);
+    }
     command
         .arg("app-server")
         .stdin(Stdio::piped())
@@ -348,7 +360,11 @@ fn app_server_call(method: &str, params: Option<Value>) -> Result<Value, String>
 
 /// Blocking — run via `spawn_blocking`.
 fn fetch_usage_app_server() -> Result<CodexUsage, String> {
-    parse_app_server_usage(&app_server_call("account/rateLimits/read", None)?)
+    fetch_usage_app_server_for_dir(None)
+}
+
+fn fetch_usage_app_server_for_dir(config_dir: Option<&str>) -> Result<CodexUsage, String> {
+    parse_app_server_usage(&app_server_call_for_dir("account/rateLimits/read", None, config_dir)?)
 }
 
 fn parse_app_server_usage(result: &Value) -> Result<CodexUsage, String> {
@@ -427,8 +443,31 @@ pub async fn codex_multi_usage(config_dirs: Vec<String>) -> Vec<CodexAccountUsag
         if account.config_dir.trim().is_empty() {
             return None;
         }
-        let usage = fetch_usage_http_for_dir(Some(&account.config_dir)).await.ok();
-        if usage.is_none() && account.email.is_none() {
+        let http_res = fetch_usage_http_for_dir(Some(&account.config_dir)).await;
+        let (usage, auth_status) = match http_res {
+            Ok(u) => (Some(u), "connected".to_string()),
+            Err(err) => {
+                // If token expired (401) or HTTP failed, fall back to `codex app-server` with
+                // CODEX_HOME set so Codex CLI refreshes its OAuth token safely.
+                let dir_owned = account.config_dir.clone();
+                let app_res = tokio::task::spawn_blocking(move || {
+                    fetch_usage_app_server_for_dir(Some(&dir_owned))
+                })
+                .await
+                .ok()
+                .and_then(Result::ok);
+                if let Some(u) = app_res {
+                    (Some(u), "connected".to_string())
+                } else if err.contains("no_oauth_token") || err.contains("auth read failed") {
+                    (None, "no_token".to_string())
+                } else if err.contains("401") || err.contains("403") {
+                    (None, "expired".to_string())
+                } else {
+                    (None, "connected".to_string())
+                }
+            }
+        };
+        if usage.is_none() && account.email.is_none() && auth_status == "no_token" {
             return None;
         }
         Some(CodexAccountUsage {
@@ -436,6 +475,7 @@ pub async fn codex_multi_usage(config_dirs: Vec<String>) -> Vec<CodexAccountUsag
             label: account.label,
             email: account.email,
             usage,
+            auth_status,
         })
     });
 

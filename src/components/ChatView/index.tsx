@@ -5,6 +5,7 @@ import { useShallow } from 'zustand/react/shallow'
 import { useChatStore } from '../../stores/chatStore'
 import { useProjectsStore } from '../../stores/projectsStore'
 import { ChatPane } from './ChatPane'
+import { ChatSessionsSidebar } from './ChatSessionsSidebar'
 import styles from './ChatView.module.css'
 import { useVisibleProjects } from './useVisibleProjects'
 
@@ -51,6 +52,7 @@ export function ChatView() {
   if (paneCount === 1) {
     return (
       <div ref={viewRef} className={styles.view}>
+        <ChatSessionsSidebar projects={projects} />
         <ChatPane pane={0} projects={projects} />
       </div>
     )
@@ -58,6 +60,7 @@ export function ChatView() {
 
   return (
     <div ref={viewRef} className={styles.view}>
+      <ChatSessionsSidebar projects={projects} />
       <Group
         orientation={orientation}
         className={`${styles.panes} ${stacked ? styles.panesStacked : ''}`}

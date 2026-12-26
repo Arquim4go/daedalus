@@ -34,6 +34,8 @@ pub struct ClaudeAccountUsage {
     pub label: String,
     pub email: Option<String>,
     pub usage: Option<ClaudeUsage>,
+    pub auth_status: String,
+    pub expires_at_ms: Option<i64>,
 }
 
 /// Accounts at or above this share on the 5-hour or weekly window are deprioritized by the
@@ -228,17 +230,163 @@ async fn request_usage(token: &str) -> Result<reqwest::Response, String> {
         .map_err(|e| format!("request failed: {e}"))
 }
 
+const CLAUDE_OAUTH_TOKEN_URL: &str = "https://console.anthropic.com/v1/oauth/token";
+const CLAUDE_OAUTH_CLIENT_ID: &str = "9d1c250a-e61b-44d9-88ed-5944d1962f5e";
+
+fn now_epoch_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0)
+}
+
+fn credentials_path_for_dir(config_dir: &str) -> Option<std::path::PathBuf> {
+    let trimmed = config_dir.trim();
+    if trimmed.is_empty() {
+        dirs_next::home_dir().map(|h| h.join(".claude").join(".credentials.json"))
+    } else {
+        Some(std::path::PathBuf::from(trimmed).join(".credentials.json"))
+    }
+}
+
+fn read_oauth_envelope(path: &std::path::Path) -> Option<(Option<String>, Option<String>, Option<i64>)> {
+    let contents = std::fs::read_to_string(path).ok()?;
+    let json = serde_json::from_str::<serde_json::Value>(&contents).ok()?;
+    let oauth = json.get("claudeAiOauth")?;
+    let access = oauth
+        .get("accessToken")
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.is_empty())
+        .map(str::to_string);
+    let refresh = oauth
+        .get("refreshToken")
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.is_empty())
+        .map(str::to_string);
+    let expires_at = oauth.get("expiresAt").and_then(|v| v.as_i64());
+    Some((access, refresh, expires_at))
+}
+
+async fn refresh_oauth_for_dir(config_dir: &str) -> Result<(String, Option<i64>), String> {
+    static REFRESH_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    let _guard = REFRESH_LOCK.lock().await;
+
+    let cred_path = credentials_path_for_dir(config_dir).ok_or_else(|| "no_home".to_string())?;
+    let raw = std::fs::read_to_string(&cred_path).map_err(|_| "no_credentials".to_string())?;
+    let mut doc: serde_json::Value =
+        serde_json::from_str(&raw).map_err(|_| "invalid_credentials".to_string())?;
+
+    // Another caller may have refreshed while we waited for REFRESH_LOCK.
+    if let Some(oauth) = doc.get("claudeAiOauth") {
+        let access = oauth
+            .get("accessToken")
+            .and_then(|v| v.as_str())
+            .filter(|s| !s.is_empty());
+        let exp = oauth.get("expiresAt").and_then(|v| v.as_i64());
+        if let (Some(tok), Some(exp_ms)) = (access, exp) {
+            if exp_ms > now_epoch_ms() + 300_000 {
+                return Ok((tok.to_string(), Some(exp_ms)));
+            }
+        }
+    }
+
+    let refresh_token = doc
+        .get("claudeAiOauth")
+        .and_then(|o| o.get("refreshToken"))
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| "no_refresh_token".to_string())?
+        .to_string();
+
+    let resp = http_client()
+        .post(CLAUDE_OAUTH_TOKEN_URL)
+        .header("Content-Type", "application/json")
+        .timeout(std::time::Duration::from_secs(12))
+        .json(&serde_json::json!({
+            "grant_type": "refresh_token",
+            "refresh_token": refresh_token,
+            "client_id": CLAUDE_OAUTH_CLIENT_ID,
+        }))
+        .send()
+        .await
+        .map_err(|e| format!("refresh request failed: {e}"))?;
+
+    if !resp.status().is_success() {
+        return Err(format!("refresh_http_{}", resp.status().as_u16()));
+    }
+
+    let payload: serde_json::Value = resp
+        .json()
+        .await
+        .map_err(|e| format!("refresh json failed: {e}"))?;
+    let new_access = payload
+        .get("access_token")
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| "missing_access_token".to_string())?
+        .to_string();
+    let new_refresh = payload
+        .get("refresh_token")
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.is_empty())
+        .map(str::to_string);
+    let expires_in = payload
+        .get("expires_in")
+        .and_then(|v| v.as_i64())
+        .unwrap_or(28_800);
+    let new_expires_ms = now_epoch_ms() + expires_in * 1000;
+
+    if let Some(oauth_obj) = doc.get_mut("claudeAiOauth").and_then(|v| v.as_object_mut()) {
+        oauth_obj.insert("accessToken".into(), serde_json::Value::String(new_access.clone()));
+        if let Some(rt) = new_refresh {
+            oauth_obj.insert("refreshToken".into(), serde_json::Value::String(rt));
+        }
+        oauth_obj.insert("expiresAt".into(), serde_json::json!(new_expires_ms));
+    }
+
+    if let Ok(serialized) = serde_json::to_string_pretty(&doc) {
+        let _ = std::fs::write(&cred_path, serialized);
+    }
+    if config_dir.trim().is_empty() {
+        store_token(Some(new_access.clone()));
+    }
+
+    Ok((new_access, Some(new_expires_ms)))
+}
+
 #[tauri::command]
 pub async fn get_claude_usage() -> Result<ClaudeUsage, String> {
-    let (token, from_cache) = match cached_token() {
-        Some(token) => (token, true),
-        None => (discover_token_fresh().await?, false),
+    let (mut token, mut expires_at, from_cache) = match cached_token() {
+        Some(token) => (token, None, true),
+        None => {
+            if let Some(path) = credentials_path_for_dir("") {
+                if let Some((Some(acc), _, exp)) = read_oauth_envelope(&path) {
+                    (acc, exp, false)
+                } else {
+                    (discover_token_fresh().await?, None, false)
+                }
+            } else {
+                (discover_token_fresh().await?, None, false)
+            }
+        }
     };
+
+    if let Some(exp) = expires_at {
+        if exp <= now_epoch_ms() + 300_000 {
+            if let Ok((refreshed, new_exp)) = refresh_oauth_for_dir("").await {
+                token = refreshed;
+                expires_at = new_exp;
+            }
+        }
+    }
+    let _ = expires_at;
 
     let mut resp = request_usage(&token).await?;
     if resp.status() == reqwest::StatusCode::UNAUTHORIZED {
         store_token(None);
-        if from_cache {
+        if let Ok((refreshed, _)) = refresh_oauth_for_dir("").await {
+            resp = request_usage(&refreshed).await?;
+        } else if from_cache {
             let fresh = discover_token_fresh().await?;
             resp = request_usage(&fresh).await?;
             if resp.status() == reqwest::StatusCode::UNAUTHORIZED {
@@ -257,27 +405,96 @@ pub async fn get_claude_usage() -> Result<ClaudeUsage, String> {
     Ok(usage)
 }
 
-async fn get_claude_usage_for_dir(config_dir: &str) -> Result<ClaudeUsage, String> {
+async fn get_claude_usage_for_dir_with_status(
+    config_dir: &str,
+) -> (Option<ClaudeUsage>, String, Option<i64>) {
     let trimmed = config_dir.trim();
-    if trimmed.is_empty() {
-        return get_claude_usage().await;
+    let cred_path = credentials_path_for_dir(trimmed);
+    let envelope = cred_path.as_deref().and_then(read_oauth_envelope);
+
+    let (mut token_opt, has_refresh, mut expires_at) = match envelope {
+        Some((acc, ref_tok, exp)) => (acc, ref_tok.is_some(), exp),
+        None if trimmed.is_empty() => {
+            let tok = tauri::async_runtime::spawn_blocking(discover_token)
+                .await
+                .ok()
+                .flatten();
+            (tok, false, None)
+        }
+        None => (None, false, None),
+    };
+
+    if token_opt.is_none() && !has_refresh {
+        return (cached_account_usage(trimmed), "no_token".to_string(), None);
     }
 
-    let dir = trimmed.to_string();
-    let token = tauri::async_runtime::spawn_blocking(move || discover_token_for_config_dir(&dir))
-        .await
-        .map_err(|e| e.to_string())?
-        .ok_or_else(|| "no_token".to_string())?;
+    let needs_proactive_refresh = token_opt.is_none()
+        || expires_at.is_some_and(|exp| exp <= now_epoch_ms() + 300_000);
+    if needs_proactive_refresh && has_refresh {
+        if let Ok((refreshed, new_exp)) = refresh_oauth_for_dir(trimmed).await {
+            token_opt = Some(refreshed);
+            expires_at = new_exp;
+        } else if expires_at.is_some_and(|exp| exp <= now_epoch_ms()) {
+            return (
+                cached_account_usage(trimmed),
+                "expired".to_string(),
+                expires_at,
+            );
+        }
+    }
 
-    let resp = request_usage(&token).await?;
+    let Some(token) = token_opt else {
+        return (
+            cached_account_usage(trimmed),
+            "no_token".to_string(),
+            expires_at,
+        );
+    };
+
+    let Ok(mut resp) = request_usage(&token).await else {
+        return (
+            cached_account_usage(trimmed),
+            "connected".to_string(),
+            expires_at,
+        );
+    };
+
+    if resp.status() == reqwest::StatusCode::UNAUTHORIZED {
+        if has_refresh {
+            if let Ok((refreshed, new_exp)) = refresh_oauth_for_dir(trimmed).await {
+                expires_at = new_exp;
+                if let Ok(retried) = request_usage(&refreshed).await {
+                    resp = retried;
+                }
+            }
+        }
+        if resp.status() == reqwest::StatusCode::UNAUTHORIZED {
+            return (
+                cached_account_usage(trimmed),
+                "expired".to_string(),
+                expires_at,
+            );
+        }
+    }
+
     if !resp.status().is_success() {
-        return Err(format!("API returned {}", resp.status()));
+        return (
+            cached_account_usage(trimmed),
+            "connected".to_string(),
+            expires_at,
+        );
     }
 
-    let body: serde_json::Value = resp.json().await.map_err(|e| format!("json parse: {e}"))?;
+    let Ok(body) = resp.json::<serde_json::Value>().await else {
+        return (
+            cached_account_usage(trimmed),
+            "connected".to_string(),
+            expires_at,
+        );
+    };
     let usage = parse_usage(&body);
     store_account_usage(trimmed, &usage);
-    Ok(usage)
+    (Some(usage), "connected".to_string(), expires_at)
 }
 
 #[tauri::command]
@@ -289,15 +506,15 @@ pub async fn claude_multi_usage(config_dirs: Vec<String>) -> Vec<ClaudeAccountUs
     .unwrap_or_default();
 
     let fetches = accounts.into_iter().map(|account| async move {
-        let usage = get_claude_usage_for_dir(&account.config_dir)
-            .await
-            .ok()
-            .or_else(|| cached_account_usage(&account.config_dir));
+        let (usage, auth_status, expires_at_ms) =
+            get_claude_usage_for_dir_with_status(&account.config_dir).await;
         ClaudeAccountUsage {
             config_dir: account.config_dir,
             label: account.label,
             email: account.email,
             usage,
+            auth_status,
+            expires_at_ms,
         }
     });
 
@@ -450,11 +667,15 @@ mod tests {
                 "five_hour": { "utilization": 42.0, "resets_at": "2026-09-24T02:59:59Z" },
                 "seven_day": { "utilization": 10.0, "resets_at": "2026-09-30T00:00:00Z" }
             }))),
+            auth_status: "connected".into(),
+            expires_at_ms: Some(1_800_000_000_000),
         };
         let value = serde_json::to_value(item).expect("serialize");
         assert_eq!(value["configDir"], "D:\\ClaudeContas\\conta-2");
         assert_eq!(value["label"], "Conta 2");
         assert_eq!(value["email"], "user@example.com");
+        assert_eq!(value["authStatus"], "connected");
+        assert_eq!(value["expiresAtMs"], 1_800_000_000_000i64);
         assert_eq!(value["usage"]["five_hour"]["utilization"], 42.0);
         assert_eq!(value["usage"]["seven_day"]["utilization"], 10.0);
     }

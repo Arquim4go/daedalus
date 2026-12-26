@@ -306,7 +306,10 @@ export function createTurnsSlice({
       }))
     },
 
-    continueSession: async ({ agent, cwd, projectId, sessionId, title }, show = true) => {
+    continueSession: async (
+      { agent, cwd, projectId, sessionId, title, claudeConfigDir },
+      show = true,
+    ) => {
       await get().load()
       const existing = get().conversations.find((conv) => conv.sessionId === sessionId)
       if (existing) {
@@ -323,6 +326,7 @@ export function createTurnsSlice({
         projectId,
         model: DEFAULT_MODEL[agent],
         permissionMode: get().draftPermissionMode,
+        ...(claudeConfigDir ? { claudeConfigDir } : {}),
         sessionId,
         createdAt: now,
         updatedAt: now,

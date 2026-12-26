@@ -41,11 +41,15 @@ export type ClaudeUsage = {
   model_limits?: ClaudeModelLimit[]
 }
 
+export type AccountAuthStatus = 'connected' | 'expired' | 'unauthorized' | 'no_token'
+
 export type ClaudeAccountUsage = {
   configDir: string
   label: string
   email: string | null
   usage: ClaudeUsage | null
+  authStatus?: AccountAuthStatus
+  expiresAtMs?: number | null
 }
 
 export async function getClaudeUsage(): Promise<ClaudeUsage> {
@@ -79,6 +83,7 @@ export type CodexAccountUsage = {
   label: string
   email: string | null
   usage: CodexUsage | null
+  authStatus?: AccountAuthStatus
 }
 
 export async function codexMultiUsage(configDirs: string[]): Promise<CodexAccountUsage[]> {
