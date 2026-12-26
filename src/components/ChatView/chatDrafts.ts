@@ -51,6 +51,10 @@ function loaded(): Map<string, StoredDraft> {
   }
   drafts = parse(raw)
   watchDeletedChats()
+  if (typeof window !== 'undefined') {
+    window.addEventListener('beforeunload', flushChatDrafts)
+    window.addEventListener('pagehide', flushChatDrafts)
+  }
   return drafts
 }
 

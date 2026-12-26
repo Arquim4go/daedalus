@@ -91,6 +91,14 @@ impl Core {
             command.env(key, value);
         }
         if is_claude {
+            if !launcher
+                .env
+                .iter()
+                .any(|(k, _)| k == "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE")
+                && std::env::var_os("CLAUDE_AUTOCOMPACT_PCT_OVERRIDE").is_none()
+            {
+                command.env("CLAUDE_AUTOCOMPACT_PCT_OVERRIDE", "30");
+            }
             if let Some(dir) = claude_config_dir
                 .as_deref()
                 .filter(|dir| !dir.trim().is_empty())

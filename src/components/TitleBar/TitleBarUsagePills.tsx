@@ -49,7 +49,10 @@ export function TitleBarUsagePills() {
   const openrouterUsage = useUiStore((s) => s.openrouterUsage)
   const kimiUsage = useUiStore((s) => s.kimiUsage)
   const opencodeUsage = useUiStore((s) => s.opencodeUsage)
-  const openModal = useUiStore((s) => s.openModal_)
+  const openUsageSidebar = () => {
+    useProjectsStore.getState().setPreferences({ rightSidebarVisible: true })
+    useUiStore.getState().setRightSidebarMode('usage')
+  }
   const preferences = useProjectsStore((s) => s.preferences)
   const usageAccess = preferences.usageAccess
   const antigravityReady =
@@ -78,7 +81,7 @@ export function TitleBarUsagePills() {
                 '--pill-color': usagePillColor(claudeUsage.five_hour.utilization),
               } as React.CSSProperties
             }
-            onClick={() => openModal('aiUsage')}
+            onClick={openUsageSidebar}
             title={t('ui.titlebar.openUsageDetails')}
             aria-label={t('ui.titlebar.openUsageDetails')}
           >
@@ -126,7 +129,7 @@ export function TitleBarUsagePills() {
                 '--pill-color': usagePillColor(codexHeadlineWindow(codexUsage).used_percent),
               } as React.CSSProperties
             }
-            onClick={() => openModal('aiUsage')}
+            onClick={openUsageSidebar}
             title={t('ui.titlebar.openUsageDetails')}
             aria-label={t('ui.titlebar.openUsageDetails')}
           >
@@ -180,7 +183,7 @@ export function TitleBarUsagePills() {
                   : 'var(--fg-faint)',
               } as React.CSSProperties
             }
-            onClick={() => openModal('aiUsage')}
+            onClick={openUsageSidebar}
             title={t('ui.titlebar.openUsageDetails')}
             aria-label={t('ui.titlebar.openUsageDetails')}
           >
@@ -237,7 +240,7 @@ export function TitleBarUsagePills() {
             type="button"
             className={styles.usagePill}
             style={{ '--pill-color': 'var(--agent-kimi)' } as React.CSSProperties}
-            onClick={() => openModal('aiUsage')}
+            onClick={openUsageSidebar}
             title={t('ui.titlebar.itemKimi')}
             aria-label={t('ui.titlebar.itemKimi')}
           >
@@ -279,7 +282,7 @@ export function TitleBarUsagePills() {
             type="button"
             className={styles.usagePill}
             style={{ '--pill-color': 'var(--agent-opencode)' } as React.CSSProperties}
-            onClick={() => openModal('aiUsage')}
+            onClick={openUsageSidebar}
             title={t('ui.titlebar.itemOpenCode')}
             aria-label={t('ui.titlebar.itemOpenCode')}
           >
@@ -322,7 +325,7 @@ export function TitleBarUsagePills() {
                   : 'var(--fg-faint)',
               } as React.CSSProperties
             }
-            onClick={() => openModal('aiUsage')}
+            onClick={openUsageSidebar}
             title={t('ui.titlebar.openUsageDetails')}
             aria-label={t('ui.titlebar.openUsageDetails')}
           >

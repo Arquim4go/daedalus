@@ -11,7 +11,12 @@ import {
 import { useWebviewDragDrop } from '../../hooks/useWebviewDragDrop'
 import { isDragOver } from '../../lib/events/webviewDragDrop'
 import type { ChatAttachment, ChatConversation } from '../../lib/types'
-import { attachmentDrafts, attachmentsFromPaths, mergeAttachments } from './attachments'
+import {
+  attachmentDrafts,
+  attachmentsFromPaths,
+  mergeAttachments,
+  saveAttachmentDrafts,
+} from './attachments'
 
 export type ChatPaneAttachments = {
   attachments: ChatAttachment[]
@@ -36,8 +41,17 @@ export function useChatPaneAttachments(
     return () => {
       if (attachmentsRef.current.length > 0) attachmentDrafts.set(key, attachmentsRef.current)
       else attachmentDrafts.delete(key)
+      saveAttachmentDrafts()
     }
   }, [conv?.id])
+
+  useEffect(() => {
+    const key = conv?.id ?? ''
+    if (!key) return
+    if (attachments.length > 0) attachmentDrafts.set(key, attachments)
+    else attachmentDrafts.delete(key)
+    saveAttachmentDrafts()
+  }, [attachments, conv?.id])
 
   useWebviewDragDrop((event) => {
     const payload = event.payload

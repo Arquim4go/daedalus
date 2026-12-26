@@ -8,6 +8,7 @@ import type { PaneProps } from '../../lib/plugins'
 import { useChatStore } from '../../stores/chatStore'
 import { conversationById } from '../../stores/chatStore.records'
 import { useProjectsStore } from '../../stores/projectsStore'
+import { useUiStore } from '../../stores/uiStore'
 import styles from './ChatGridPane.module.css'
 import { ChatPane } from './ChatPane'
 import { ChatSessionsSidebar } from './ChatSessionsSidebar'
@@ -36,6 +37,16 @@ export function ChatGridPane({ projectId, terminal, paneDragEnabled = true }: Pa
       })),
     )
   const setChatPaneConversation = useProjectsStore((s) => s.setChatPaneConversation)
+  const highlightedAccount = useUiStore((s) => s.highlightedAccount)
+  const boundConv = useChatStore((s) => (bound ? conversationById(s.conversations, bound) : null))
+  const highlightColor =
+    highlightedAccount &&
+    boundConv &&
+    boundConv.agent === highlightedAccount.provider &&
+    (boundConv.claudeConfigDir ?? '').trim().toLowerCase() ===
+      highlightedAccount.configDir.trim().toLowerCase()
+      ? highlightedAccount.color
+      : null
 
   useEffect(() => {
     void load()
@@ -88,6 +99,15 @@ export function ChatGridPane({ projectId, terminal, paneDragEnabled = true }: Pa
   return (
     <div
       ref={setRefs}
+      style={
+        highlightColor
+          ? {
+              outline: `2px solid ${highlightColor}`,
+              outlineOffset: '-2px',
+              boxShadow: `0 0 18px color-mix(in srgb, ${highlightColor} 45%, transparent)`,
+            }
+          : undefined
+      }
       className={`${styles.gridPane} ${draggable.isDragging ? styles.gridPaneDragging : ''} ${droppable.isOver && !draggable.isDragging ? styles.gridPaneDrop : ''}`}
     >
       <ChatSessionsSidebar projects={projects} targetPane={terminal.id} />

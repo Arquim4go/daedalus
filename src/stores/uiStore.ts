@@ -64,7 +64,7 @@ type ModalKind =
 export type ActiveView = 'home' | 'workspace' | 'agentSandbox' | 'chat'
 /** Open on purpose: plugins contribute right-sidebar tabs at runtime. */
 export type RightSidebarMode =
-  'markdown' | 'gsdSync' | 'mcp' | 'prs' | 'plugins' | 'agents' | 'chat' | (string & {})
+  'markdown' | 'gsdSync' | 'mcp' | 'prs' | 'plugins' | 'agents' | 'chat' | 'usage' | (string & {})
 export type MarkdownSidebarTab = { path: string; title: string }
 
 export type MemorySample = MemoryStats & {
@@ -217,6 +217,8 @@ type UiState = {
   setGsdSyncActivityView: (
     view: { worktreePath: string; sessionId: string; title: string } | null,
   ) => void
+  highlightedAccount: { provider: string; configDir: string; color: string } | null
+  setHighlightedAccount: (target: { provider: string; configDir: string; color: string } | null) => void
 }
 
 export const useUiStore = create<UiState>((set) => ({
@@ -393,4 +395,6 @@ export const useUiStore = create<UiState>((set) => ({
   openLinkViewer: (url) => set({ linkViewerUrl: url }),
   closeLinkViewer: () => set({ linkViewerUrl: null }),
   setGsdSyncActivityView: (view) => set({ gsdSyncActivityView: view }),
+  highlightedAccount: null,
+  setHighlightedAccount: (target) => set({ highlightedAccount: target }),
 }))

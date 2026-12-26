@@ -109,6 +109,19 @@ export function ChatSessionsSidebar({
     }
   }, [collapsed, refreshExternal])
 
+  useEffect(() => {
+    const onOpen = () => {
+      setCollapsed(false)
+      try {
+        window.localStorage.setItem(COLLAPSE_KEY, '0')
+      } catch {
+        // ignore storage errors
+      }
+    }
+    window.addEventListener('daedalus:open-chat-sidebar', onOpen)
+    return () => window.removeEventListener('daedalus:open-chat-sidebar', onOpen)
+  }, [])
+
   const groups = useMemo<ProjectGroup[]>(() => {
     const byKey = new Map<string, ProjectGroup>()
     const seenSessionIds = new Set<string>()

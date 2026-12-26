@@ -148,6 +148,18 @@ pub async fn spawn_pty(
             for (key, value) in &router9_env {
                 command.env(key, value);
             }
+            let is_claude_cmd = requested_command
+                .as_deref()
+                .is_some_and(|c| c.trim().eq_ignore_ascii_case("claude"));
+            let has_compact_override = env
+                .as_ref()
+                .is_some_and(|m| m.contains_key("CLAUDE_AUTOCOMPACT_PCT_OVERRIDE"));
+            if is_claude_cmd
+                && !has_compact_override
+                && std::env::var_os("CLAUDE_AUTOCOMPACT_PCT_OVERRIDE").is_none()
+            {
+                command.env("CLAUDE_AUTOCOMPACT_PCT_OVERRIDE", "30");
+            }
             command
         };
         let resolve_ms = resolve_started.elapsed().as_millis();

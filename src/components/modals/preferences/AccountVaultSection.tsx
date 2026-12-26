@@ -228,8 +228,6 @@ export function AccountVaultSection() {
           const reading = claudeUsages[acc.configDir]
           const u = reading?.usage
           const status = reading?.authStatus ?? (u ? 'connected' : 'no_token')
-          const pct5 = u ? `${Math.round(u.five_hour.utilization)}%` : '—'
-          const pct7 = u ? `${Math.round(u.seven_day.utilization)}%` : '—'
           const linked = activeAgentsMap.get(`claude:${normalizeDir(acc.configDir)}`) ?? []
           const needsReconnect = status === 'expired' || status === 'unauthorized' || status === 'no_token'
           return (
@@ -248,9 +246,6 @@ export function AccountVaultSection() {
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <StatusPill status={status} />
-                  <span style={{ fontSize: 11, color: 'var(--fg-muted)', whiteSpace: 'nowrap' }}>
-                    5h {pct5} · 7d {pct7}
-                  </span>
                   {needsReconnect && projects[0] ? (
                     <button
                       type="button"
@@ -277,8 +272,6 @@ export function AccountVaultSection() {
           const reading = codexUsages[acc.configDir]
           const u = reading?.usage
           const status = reading?.authStatus ?? (u ? 'connected' : 'no_token')
-          const pct5 = u ? `${Math.round(u.primary.used_percent)}%` : '—'
-          const pct7 = u ? `${Math.round(u.secondary.used_percent)}%` : '—'
           const linked = activeAgentsMap.get(`codex:${normalizeDir(acc.configDir)}`) ?? []
           const needsReconnect = status === 'expired' || status === 'unauthorized' || status === 'no_token'
           return (
@@ -297,9 +290,6 @@ export function AccountVaultSection() {
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <StatusPill status={status} />
-                  <span style={{ fontSize: 11, color: 'var(--fg-muted)', whiteSpace: 'nowrap' }}>
-                    5h {pct5} · 7d {pct7}
-                  </span>
                   {needsReconnect && projects[0] ? (
                     <button
                       type="button"
@@ -334,9 +324,6 @@ export function AccountVaultSection() {
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <StatusPill status={agyUsage.status} />
-                <span style={{ fontSize: 11, color: 'var(--fg-muted)' }}>
-                  {Math.round(agyUsage.used_percent)}%
-                </span>
               </div>
             </div>
             <div style={{ fontSize: 11, color: 'var(--fg-muted)' }}>

@@ -1,11 +1,41 @@
 import { useEffect, useState } from 'react'
 
+import { readScopedStorage, writeScopedStorage } from '../../lib/storageNamespace'
 import { chatAttachmentInfo, chatReadImage, chatSaveAttachment } from '../../lib/tauri'
 import type { ChatAttachment } from '../../lib/types'
 
 export const MAX_ATTACHMENTS = 10
 export const MAX_PASTE_BYTES = 25 * 1024 * 1024
-export const attachmentDrafts = new Map<string, ChatAttachment[]>()
+const ATTACHMENT_DRAFTS_STORAGE_KEY = 'chat-attachment-drafts'
+
+function loadAttachmentDrafts(): Map<string, ChatAttachment[]> {
+  const map = new Map<string, ChatAttachment[]>()
+  try {
+    const raw = readScopedStorage(ATTACHMENT_DRAFTS_STORAGE_KEY)
+    if (!raw) return map
+    const parsed: unknown = JSON.parse(raw)
+    if (!parsed || typeof parsed !== 'object') return map
+    for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
+      if (Array.isArray(v) && v.length > 0) {
+        map.set(k, v as ChatAttachment[])
+      }
+    }
+  } catch {
+    // ignore corrupted storage
+  }
+  return map
+}
+
+export const attachmentDrafts = loadAttachmentDrafts()
+
+export function saveAttachmentDrafts(): void {
+  try {
+    const entries = [...attachmentDrafts.entries()].filter(([, list]) => list.length > 0)
+    writeScopedStorage(ATTACHMENT_DRAFTS_STORAGE_KEY, JSON.stringify(Object.fromEntries(entries)))
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export function formatBytes(size: number): string {
   if (size < 1024) return `${size} B`

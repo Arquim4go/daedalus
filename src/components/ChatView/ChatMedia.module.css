@@ -202,13 +202,22 @@
   font-size: 12px;
 }
 
+.zoomBadge {
+  width: auto !important;
+  padding: 0 7px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
 .stage {
   flex: 1;
   min-height: 0;
   display: grid;
   place-items: center;
   padding: 0 24px 24px;
-  overflow: auto;
+  overflow: hidden;
+  user-select: none;
+  touch-action: none;
 }
 
 .stage img {
@@ -216,15 +225,5 @@
   max-height: 100%;
   object-fit: contain;
   border-radius: var(--radius-md);
-  cursor: zoom-in;
-}
-
-.zoomed {
-  place-items: start center;
-}
-
-.zoomed img {
-  max-width: none;
-  max-height: none;
-  cursor: zoom-out;
+  transform-origin: center center;
 }

@@ -1,5 +1,5 @@
-import { ExternalLink, Image as ImageIcon, Play, X } from 'lucide-react'
-import { useContext, useState } from 'react'
+import { ExternalLink, Image as ImageIcon, Play, RotateCcw, X, ZoomIn, ZoomOut } from 'lucide-react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import { useOnEscape } from '../../hooks/useOnEscape'
@@ -205,16 +205,43 @@ export function LinkedText({ text }: { text: string }) {
   )
 }
 
+const MIN_ZOOM = 0.25
+const MAX_ZOOM = 8
+
+function clampZoom(value: number): number {
+  return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, value))
+}
+
 export function ChatLightbox({ owner }: { owner: string }) {
   const t = useT()
   const image = useChatLightbox((s) => (s.image?.owner === owner ? s.image : null))
   const close = useChatLightbox((s) => s.close)
-  const [zoomed, setZoomed] = useState(false)
+  const [scale, setScale] = useState(1)
+  const [pan, setPan] = useState({ x: 0, y: 0 })
+  const [dragging, setDragging] = useState(false)
+  const dragRef = useRef<{
+    active: boolean
+    moved: boolean
+    startX: number
+    startY: number
+    origX: number
+    origY: number
+  }>({ active: false, moved: false, startX: 0, startY: 0, origX: 0, origY: 0 })
+
+  const resetView = () => {
+    setScale(1)
+    setPan({ x: 0, y: 0 })
+  }
+
+  useEffect(() => {
+    resetView()
+  }, [image?.src])
+
   useOnEscape(
     (event) => {
       event.preventDefault()
       event.stopImmediatePropagation()
-      setZoomed(false)
+      resetView()
       close()
     },
     image !== null,
@@ -225,6 +252,7 @@ export function ChatLightbox({ owner }: { owner: string }) {
     if (isRemoteUrl(image.source)) void openInBrowser(image.source)
     else if (image.source) openFile(image.source, '')
   }
+
   return createPortal(
     <div
       className={styles.backdrop}
@@ -232,7 +260,11 @@ export function ChatLightbox({ owner }: { owner: string }) {
       aria-modal="true"
       aria-label={image.alt || t('chatMode.media.image')}
       onClick={() => {
-        setZoomed(false)
+        if (dragRef.current.moved) {
+          dragRef.current.moved = false
+          return
+        }
+        resetView()
         close()
       }}
     >
@@ -240,6 +272,38 @@ export function ChatLightbox({ owner }: { owner: string }) {
         <span className={styles.lightboxName} title={image.source}>
           {image.alt || image.source.split(/[\\/]/).pop() || t('chatMode.media.image')}
         </span>
+        <button
+          type="button"
+          onClick={() => setScale((s) => clampZoom(s / 1.35))}
+          title="Zoom -"
+          aria-label="Zoom -"
+        >
+          <ZoomOut size={15} />
+        </button>
+        <button
+          type="button"
+          className={styles.zoomBadge}
+          onClick={resetView}
+          title={t('chatMode.media.fit')}
+        >
+          {Math.round(scale * 100)}%
+        </button>
+        <button
+          type="button"
+          onClick={() => setScale((s) => clampZoom(s * 1.35))}
+          title="Zoom +"
+          aria-label="Zoom +"
+        >
+          <ZoomIn size={15} />
+        </button>
+        <button
+          type="button"
+          onClick={resetView}
+          title={t('chatMode.media.fit')}
+          aria-label={t('chatMode.media.fit')}
+        >
+          <RotateCcw size={14} />
+        </button>
         {image.source ? (
           <button
             type="button"
@@ -253,7 +317,7 @@ export function ChatLightbox({ owner }: { owner: string }) {
         <button
           type="button"
           onClick={() => {
-            setZoomed(false)
+            resetView()
             close()
           }}
           title={t('common.close')}
@@ -262,15 +326,55 @@ export function ChatLightbox({ owner }: { owner: string }) {
           <X size={15} />
         </button>
       </div>
-      <div className={`${styles.stage} ${zoomed ? styles.zoomed : ''}`}>
+      <div
+        className={styles.stage}
+        onWheel={(event) => {
+          event.stopPropagation()
+          const factor = event.deltaY < 0 ? 1.18 : 1 / 1.18
+          setScale((s) => clampZoom(s * factor))
+        }}
+        onPointerMove={(event) => {
+          if (!dragRef.current.active) return
+          const dx = event.clientX - dragRef.current.startX
+          const dy = event.clientY - dragRef.current.startY
+          if (Math.abs(dx) > 3 || Math.abs(dy) > 3) dragRef.current.moved = true
+          setPan({ x: dragRef.current.origX + dx, y: dragRef.current.origY + dy })
+        }}
+        onPointerUp={() => {
+          dragRef.current.active = false
+          setDragging(false)
+        }}
+        onPointerCancel={() => {
+          dragRef.current.active = false
+          setDragging(false)
+        }}
+      >
         <img
           src={image.src}
           alt={image.alt}
           draggable={false}
-          title={t(zoomed ? 'chatMode.media.fit' : 'chatMode.media.actualSize')}
-          onClick={(event) => {
+          style={{
+            transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${scale})`,
+            cursor: dragging ? 'grabbing' : 'grab',
+            transition: dragging ? 'none' : 'transform 60ms ease-out',
+          }}
+          onPointerDown={(event) => {
             event.stopPropagation()
-            setZoomed(!zoomed)
+            dragRef.current = {
+              active: true,
+              moved: false,
+              startX: event.clientX,
+              startY: event.clientY,
+              origX: pan.x,
+              origY: pan.y,
+            }
+            setDragging(true)
+          }}
+          onClick={(event) => event.stopPropagation()}
+          onDoubleClick={(event) => {
+            event.stopPropagation()
+            if (scale > 1.05) resetView()
+            else setScale(2.5)
           }}
         />
       </div>

@@ -20,10 +20,10 @@ import { getCachedOpenRouterUsage } from '../../../lib/usage/openrouterUsageCach
 import { USAGE_PROVIDERS } from '../../../lib/usage/usageProviders'
 import { useProjectsStore } from '../../../stores/projectsStore'
 import { useUiStore } from '../../../stores/uiStore'
-import { UsageStrip } from '../../HomeView/UsageStrip'
 import { UsageProviderIcon } from '../../icons/UsageProviderIcon'
 import { Modal } from '../../ui/Modal'
 import styles from './AiUsageModal.module.css'
+import { StackedAccountMonitor } from './StackedAccountMonitor'
 
 function VisibilitySwitch({ checked, onToggle }: { checked: boolean; onToggle: () => void }) {
   return (
@@ -245,15 +245,15 @@ export function AiUsageModal() {
     >
       <p className={styles.description}>{t('usageModal.description')}</p>
       {editing ? <UsageVisibilityEditor /> : null}
-      <UsageStrip
-        showActivity={false}
-        showResetCreditAction
+      <StackedAccountMonitor
         primaryClaudeEmail={primaryClaudeEmail}
         primaryCodexEmail={primaryCodexEmail}
         extraClaudeAccounts={extraClaudeAccounts}
         extraCodexAccounts={extraCodexAccounts}
-        onRefreshClaudeExtra={refreshExtraClaude}
-        onRefreshCodexExtra={refreshExtraCodex}
+        onRefresh={() => {
+          void refreshExtraClaude()
+          void refreshExtraCodex()
+        }}
       />
     </Modal>
   )

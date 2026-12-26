@@ -2,6 +2,7 @@ import {
   Blocks,
   Bot,
   FileText,
+  Gauge,
   GitPullRequest,
   Maximize2,
   MessagesSquare,
@@ -25,6 +26,7 @@ import { PullRequestsSidebar } from '../PullRequestsSidebar'
 import { AgentsPanel } from './AgentsPanel'
 import { GsdSyncSidebarContent } from './GsdSyncSidebarContent'
 import { MarkdownSidebarViewer } from './MarkdownSidebarViewer'
+import { UsageSidebarPanel } from './UsageSidebarPanel'
 import styles from './RightSidebar.module.css'
 
 export function RightSidebar() {
@@ -63,6 +65,7 @@ export function RightSidebar() {
   useEffect(() => {
     const modeStillEnabled =
       mode === 'markdown' ||
+      mode === 'usage' ||
       (mode === 'gsdSync' && gsdSyncAvailable) ||
       (mode === 'mcp' && mcpEnabled) ||
       (mode === 'prs' && prsEnabled) ||
@@ -183,6 +186,17 @@ export function RightSidebar() {
         <button
           type="button"
           role="tab"
+          aria-selected={mode === 'usage'}
+          className={`${styles.sidebarTab} ${mode === 'usage' ? styles.sidebarTabActive : ''}`}
+          onClick={() => setRightSidebarMode('usage')}
+          title={t('usageModal.title')}
+        >
+          <Gauge size={14} />
+          <span>{t('usageModal.title')}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
           aria-selected={mode === 'plugins'}
           className={`${styles.sidebarTab} ${mode === 'plugins' ? styles.sidebarTabActive : ''}`}
           onClick={() => setRightSidebarMode('plugins')}
@@ -221,6 +235,7 @@ export function RightSidebar() {
         {mode === 'mcp' && mcpEnabled ? <McpPanel /> : null}
         {mode === 'prs' && prsEnabled ? <PullRequestsSidebar /> : null}
         {mode === 'agents' && agentsPanelEnabled ? <AgentsPanel /> : null}
+        {mode === 'usage' ? <UsageSidebarPanel /> : null}
         {mode === 'plugins' ? <PluginsSidebar /> : null}
         {contributedTab ? (
           <section className={styles.contributedPanel}>

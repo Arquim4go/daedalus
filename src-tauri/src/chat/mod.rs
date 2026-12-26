@@ -233,6 +233,10 @@ pub fn chat_start(
         Some(planner) if agent == "codex" => command.env("DAEDALUS_PLANNER", planner),
         _ => command.env_remove("DAEDALUS_PLANNER"),
     };
+    if agent != "codex" && std::env::var_os("CLAUDE_AUTOCOMPACT_PCT_OVERRIDE").is_none() {
+        // 30% of Claude's 1M context window = ~300K tokens.
+        command.env("CLAUDE_AUTOCOMPACT_PCT_OVERRIDE", "30");
+    }
     if let Some(config_dir) = account_config_dir.as_deref().filter(|s| !s.is_empty()) {
         if !Path::new(config_dir).is_dir() {
             return Err(format!("account config dir not found: {config_dir}"));

@@ -5,7 +5,7 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react'
 
 import { plannerIdsOf, usePlannerJobs } from '../../hooks/usePlannerJobs'
 import { restartAgentTab } from '../../lib/agents/agentTabRestart'
-import { isolatedAccountEnv, useClaudeAccountEmails } from '../../lib/agents/claudeAccounts'
+import { isClaudeAgentId, isolatedAccountEnv, useClaudeAccountEmails } from '../../lib/agents/claudeAccounts'
 import { useT } from '../../lib/i18n'
 import { graphifyRepoOf } from '../../lib/mcp/claudeMcpConfigs'
 import { startOrchestrationOn } from '../../lib/orchestrator/orchestrationOnTerminal'
@@ -50,6 +50,7 @@ export const TerminalPane = memo(function TerminalPane({
   const [resumeNonce, setResumeNonce] = useState(0)
   const [resumePending, setResumePending] = useState(false)
   const focusedTerminalId = useUiStore((s) => s.focusedTerminalId)
+  const highlightedAccount = useUiStore((s) => s.highlightedAccount)
   const isFocusMode = inFocusOverlay || focusedTerminalId === terminal.id
   const canDragPane = paneDragEnabled && !isFocusMode && !preview
 
@@ -158,6 +159,34 @@ export const TerminalPane = memo(function TerminalPane({
     }
     return args
   }, [activeTab?.extraArgs, activeTab?.handoff, activeTab?.type])
+
+  const accountHighlightColor = useMemo(() => {
+    if (!highlightedAccount || !activeTab) return null
+    const targetDir = highlightedAccount.configDir.trim().toLowerCase()
+    const tabDir = (activeTab.claudeConfigDir ?? '').trim().toLowerCase()
+    if (highlightedAccount.provider === 'claude') {
+      return isClaudeAgentId(activeTab.type) && tabDir === targetDir
+        ? highlightedAccount.color
+        : null
+    }
+    if (highlightedAccount.provider === 'codex') {
+      return activeTab.type === 'codex' && tabDir === targetDir ? highlightedAccount.color : null
+    }
+    return activeTab.type === highlightedAccount.provider ? highlightedAccount.color : null
+  }, [highlightedAccount, activeTab])
+
+  useEffect(() => {
+    if (!accountHighlightColor || !paneRef.current) return
+    const node = paneRef.current
+    node.style.outline = `2px solid ${accountHighlightColor}`
+    node.style.outlineOffset = '-2px'
+    node.style.boxShadow = `0 0 18px color-mix(in srgb, ${accountHighlightColor} 45%, transparent)`
+    return () => {
+      node.style.outline = ''
+      node.style.outlineOffset = ''
+      node.style.boxShadow = ''
+    }
+  }, [accountHighlightColor])
 
   const effectiveLaneVisible = terminal.tabs.length > 1 ? true : terminal.laneVisible === true
   const topbarPinned = terminal.topbarPinned !== false
