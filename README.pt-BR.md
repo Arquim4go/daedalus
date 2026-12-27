@@ -19,7 +19,7 @@
   </p>
 
   <p>
-    <a href="https://github.com/Arquim4go/daedalus/releases"><img alt="Última versão" src="https://img.shields.io/github/v/release/Arquim4go/daedalus?style=flat-square&color=111111" /></a>
+    <a href="https://github.com/Arquim4go/daedalus/releases"><img alt="Versão v1.0.0" src="https://img.shields.io/badge/vers%C3%A3o-v1.0.0-111111?style=flat-square" /></a>
     <a href="https://github.com/Arquim4go/daedalus/blob/main/LICENSE"><img alt="Licença" src="https://img.shields.io/github/license/Arquim4go/daedalus?style=flat-square&color=111111" /></a>
     <a href="https://github.com/Arquim4go/daedalus/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/Arquim4go/daedalus?style=flat-square&color=111111" /></a>
   </p>
@@ -47,7 +47,9 @@ A maioria das ferramentas espera que você use um terminal e uma única conta. O
 - **Claude + Codex (GPT) + outros, lado a lado** — Painéis divididos, sub-abas e worktrees Git isoladas para colocar uma conta no backend, outra na UI e o Codex na revisão/refatoração — tudo no mesmo workspace.
 - **Orquestrador com Failover Automático de Cota** — Agrupe suas contas para que os workers troquem automaticamente quando uma conta bater no limite, exibindo e-mail e uso em tempo real.
 - **Identidade Pure Black (OLED)** — Sem excesso de temas. Interface preto absoluto `#000000` com pixel art dark-fantasy monocromática (Bayer dithering) e avatares de classe RPG.
-- **Daedalus Remote (pronto para Tailscale)** — Painel web autenticado para acompanhar e-mails das contas, status `Orq X/Y`, transcrições e enviar comandos para terminais ou para o Orquestrador direto pelo celular.
+- **Daedalus Remote (Sem VPN via Cloudflare Tunnel, Tailscale & APK Android / PWA)** — Acompanhe e-mails das contas, status `Orq X/Y`, transcrições, arquivos gerados e envie comandos para terminais ou para o Orquestrador pelo celular no 4G/5G **sem precisar de VPN**, usando Cloudflare Tunnel integrado (`cloudflared` + proteção por `CF-Connecting-IP`). Funciona como **PWA** instalável ou pelo **APK Android nativo** (`mobile/`) com leitor de QR Code e checagem de atualizações.
+- **Voz e Ditado Nativos (`Ctrl+E` + TTS)** — Ditado por microfone (`Ctrl+E` ou botão no chat) direto para o chat ou terminal focado, além de leitura opcional das respostas em voz alta em **Preferências → Voz & Ditado**.
+- **Git Control, Todo List e Temas `.css` Nativos** — Controle Git e checklist de tarefas integrados na barra lateral direita, importador de temas `.css` em **Preferências → Aparência** e **Rich Presence do Discord**.
 - **Cloud Sync próprio no Cloudflare** — Sincronize projetos e preferências entre máquinas usando seu próprio Worker + KV (`docs/SYNC_PROTOCOL.md`).
 
 ---
@@ -133,6 +135,15 @@ npm run app
 
 ```bash
 npm run tauri build
+```
+
+### Gerar APK Android (`mobile/`)
+
+```bash
+cd mobile
+npm install
+npx cap sync android
+cd android && ./gradlew assembleDebug
 ```
 
 ---

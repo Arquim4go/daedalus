@@ -19,7 +19,7 @@
   </p>
 
   <p>
-    <a href="https://github.com/Arquim4go/daedalus/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/Arquim4go/daedalus?style=flat-square&color=111111" /></a>
+    <a href="https://github.com/Arquim4go/daedalus/releases"><img alt="Version v1.0.0" src="https://img.shields.io/badge/version-v1.0.0-111111?style=flat-square" /></a>
     <a href="https://github.com/Arquim4go/daedalus/blob/main/LICENSE"><img alt="License" src="https://img.shields.io/github/license/Arquim4go/daedalus?style=flat-square&color=111111" /></a>
     <a href="https://github.com/Arquim4go/daedalus/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/Arquim4go/daedalus?style=flat-square&color=111111" /></a>
   </p>
@@ -47,7 +47,9 @@ Most wrappers expect one terminal and one account. **Daedalus** is built for run
 - **Claude + Codex (GPT) + More, Side by Side** — Split panes, sub-tabs, and isolated Git worktrees let you assign backend to one Claude, UI to another, and code review or refactoring to Codex — all inside one persistent workspace.
 - **Orchestrator & Automatic Quota Failover** — Pool your accounts under the Orchestrator so workers automatically fail over when one account hits a rate limit or usage ceiling, while keeping account email and live usage visible.
 - **Pure Black OLED Identity** — Zero theme bloat. Pitch-black `#000000` UI paired with monochrome Bayer-dithered dark-fantasy pixel art and selectable RPG class avatars.
-- **Daedalus Remote (Tailscale-Ready)** — Authenticated LAN/Tailscale web view to monitor `Orq X/Y` progress, check account emails, read transcripts, and steer live terminals or Orchestrator chats from your phone.
+- **Daedalus Remote (No-VPN Cloudflare Tunnel, Tailscale & Android APK / PWA)** — Monitor `Orq X/Y` progress, account emails, transcripts, generated files, and steer live terminals or Orchestrator chats from your phone over 4G/5G **without a VPN** via built-in Cloudflare Tunnel (`cloudflared` + `CF-Connecting-IP` brute-force protection). Installable as a **PWA** or via the native **Android APK** (`mobile/`) with a built-in QR Code scanner and release update check.
+- **Native Voice & Dictation (`Ctrl+E` + TTS)** — Built-in microphone dictation (`Ctrl+E` or composer mic button) into chat or focused terminals, plus optional text-to-speech reply narration under **Preferences → Voice & Dictation**.
+- **Native Git Control, Todo List & Custom CSS Themes** — Integrated Git source control and per-project Todo checklist in the right sidebar, custom `.css` theme import in **Preferences → Appearance**, and **Discord Rich Presence**.
 - **Your Own Cloudflare Sync** — Optional sync of projects and preferences using your own Cloudflare Workers + KV endpoint (`docs/SYNC_PROTOCOL.md`).
 
 ---
@@ -133,6 +135,15 @@ npm run app
 
 ```bash
 npm run tauri build
+```
+
+### Build Android APK (`mobile/`)
+
+```bash
+cd mobile
+npm install
+npx cap sync android
+cd android && ./gradlew assembleDebug
 ```
 
 ---
