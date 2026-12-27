@@ -170,7 +170,9 @@ export function RemoteControlPage() {
               <strong>{pairingOpen ? t('remote.pairingOpen') : t('remote.pairingClosed')}</strong>
               <p>
                 {pairingOpen && !hasPairingCredentials
-                  ? t('remote.pairingCountdown', { seconds: String(info?.pairing_expires_in ?? 0) })
+                  ? info?.reach_mode === 'tunnel'
+                    ? 'Conectando túnel Cloudflare...'
+                    : t('remote.pairingCountdown', { seconds: String(info?.pairing_expires_in ?? 0) })
                   : pairingOpen
                     ? null
                     : t('remote.pairingClosedHint')}

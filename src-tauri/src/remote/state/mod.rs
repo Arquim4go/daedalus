@@ -499,7 +499,7 @@ impl RemoteHub {
             read_only: self.read_only.load(Ordering::Relaxed),
             allow_shell_input: self.allow_shell_input.load(Ordering::Relaxed),
             reach_mode,
-            pairing_open: pairing_url.is_some(),
+            pairing_open: self.pairing_remaining() > 0,
             pairing_expires_in: self.pairing_remaining(),
             devices,
             pairing_url,

@@ -44,7 +44,22 @@ export function RemoteControlModal() {
 
   useEffect(() => {
     if (!open) return
-    void refresh()
+    let autoOpened = false
+    const load = async () => {
+      try {
+        const next = await remoteControlInfo()
+        if (next.enabled && !next.pairing_open && !autoOpened) {
+          autoOpened = true
+          setInfo(await openRemoteControlPairing())
+        } else {
+          setInfo(next)
+        }
+        setError(null)
+      } catch (value) {
+        setError(String(value))
+      }
+    }
+    void load()
     const timer = window.setInterval(() => void refresh(), 1000)
     return () => window.clearInterval(timer)
   }, [open, refresh])

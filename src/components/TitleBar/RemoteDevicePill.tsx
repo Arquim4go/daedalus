@@ -46,20 +46,20 @@ export function RemoteDevicePill({ activeRef }: Props) {
     }
   }, REMOTE_CONTROL_POLL_INTERVAL_MS)
 
-  return remoteBackendEnabled ? (
+  return (
     <button
       type="button"
       className={
-        remoteConnectedDevices > 0
+        remoteBackendEnabled && remoteConnectedDevices > 0
           ? styles.remoteDevicePill
           : `${styles.remoteDevicePill} ${styles.remoteDevicePillIdle}`
       }
       onClick={() => openModal('remoteControl')}
-      title={remoteConnectedLabel}
-      aria-label={remoteConnectedLabel}
+      title={remoteBackendEnabled ? remoteConnectedLabel : 'Controle remoto (desligado)'}
+      aria-label={remoteBackendEnabled ? remoteConnectedLabel : 'Controle remoto'}
     >
       <Smartphone size={12} />
-      <span>{remoteConnectedLabel}</span>
+      <span>{remoteBackendEnabled ? remoteConnectedLabel : 'Remoto'}</span>
     </button>
-  ) : null
+  )
 }

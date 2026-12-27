@@ -12,7 +12,7 @@ export type RemoteControlInfo = {
   session_expiry_secs: number
   read_only: boolean
   allow_shell_input: boolean
-  reach_mode: 'lan' | 'tailscale'
+  reach_mode: 'lan' | 'tailscale' | 'tunnel'
   pairing_open: boolean
   pairing_expires_in: number
   devices: Array<{
