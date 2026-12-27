@@ -19,9 +19,14 @@
   </p>
 
   <p>
-    <a href="https://github.com/Arquim4go/daedalus/releases"><img alt="Version v1.0.0" src="https://img.shields.io/badge/version-v1.0.0-111111?style=flat-square" /></a>
+    <a href="https://github.com/Arquim4go/daedalus/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/Arquim4go/daedalus?style=flat-square&color=111111" /></a>
     <a href="https://github.com/Arquim4go/daedalus/blob/main/LICENSE"><img alt="License" src="https://img.shields.io/github/license/Arquim4go/daedalus?style=flat-square&color=111111" /></a>
     <a href="https://github.com/Arquim4go/daedalus/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/Arquim4go/daedalus?style=flat-square&color=111111" /></a>
+  </p>
+
+  <p>
+    <a href="https://github.com/Arquim4go/daedalus/releases/latest/download/daedalus.exe"><img alt="Download Windows" src="https://img.shields.io/badge/Download_Windows-daedalus.exe-f97316?style=for-the-badge&logo=windows&logoColor=white" /></a>
+    <a href="https://github.com/Arquim4go/daedalus/releases/latest/download/daedalus-mobile.apk"><img alt="Download Android APK" src="https://img.shields.io/badge/Download_Android-daedalus--mobile.apk-16a34a?style=for-the-badge&logo=android&logoColor=white" /></a>
   </p>
 
   <p>
