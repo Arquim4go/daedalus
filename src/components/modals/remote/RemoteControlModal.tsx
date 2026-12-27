@@ -9,7 +9,9 @@ import {
   remoteControlInfo,
   remoteControlRevoke,
   remoteControlTailscaleStatus,
+  remoteControlTunnelStatus,
   type TailscaleStatus,
+  type TunnelStatus,
 } from '../../../lib/tauri'
 import { useProjectsStore } from '../../../stores/projectsStore'
 import { useUiStore } from '../../../stores/uiStore'
@@ -28,6 +30,7 @@ export function RemoteControlModal() {
   const setPreferences = useProjectsStore((state) => state.setPreferences)
   const [info, setInfo] = useState<RemoteControlInfo | null>(null)
   const [tailscale, setTailscale] = useState<TailscaleStatus | null>(null)
+  const [tunnel, setTunnel] = useState<TunnelStatus | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const refresh = useCallback(async () => {
@@ -48,10 +51,14 @@ export function RemoteControlModal() {
 
   useEffect(() => {
     if (!open) return
-    const check = () =>
+    const check = () => {
       void remoteControlTailscaleStatus()
         .then(setTailscale)
         .catch(() => undefined)
+      void remoteControlTunnelStatus()
+        .then(setTunnel)
+        .catch(() => undefined)
+    }
     check()
     const timer = window.setInterval(check, 5000)
     return () => window.clearInterval(timer)
@@ -133,6 +140,7 @@ export function RemoteControlModal() {
               setPreferences={setPreferences}
               info={info}
               tailscale={tailscale}
+              tunnel={tunnel}
               busy={busy}
               parts={['reach']}
             />

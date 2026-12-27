@@ -390,6 +390,7 @@ pub fn run() {
             remote::remote_control_set_shell_input,
             remote::remote_control_set_enabled,
             remote::remote_control_tailscale_status,
+            remote::remote_control_tunnel_status,
             remote::remote_control_set_reach_mode,
             pty::resize_pty,
             pty::kill_pty,

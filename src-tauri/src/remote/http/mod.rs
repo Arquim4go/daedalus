@@ -72,14 +72,8 @@ pub(crate) fn run_http(
         let app = app.clone();
         thread::spawn(move || {
             let _guard = guard;
-            if let Err(error) = handle_http(&mut stream, &app, &hub, &sessions, generation) {
+            if let Err(error) = handle_http(stream, &app, &hub, &sessions, generation) {
                 eprintln!("[remote] HTTP request failed: {error}");
-                let _ = respond(
-                    &mut stream,
-                    400,
-                    "application/json",
-                    r#"{"error":"Bad request"}"#,
-                );
             }
         });
     }
@@ -91,20 +85,55 @@ pub(crate) fn run_http(
     }
 }
 
+struct PrefixedStream {
+    prefix: Vec<u8>,
+    pos: usize,
+    inner: TcpStream,
+}
+
+impl Read for PrefixedStream {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        if self.pos < self.prefix.len() {
+            let remaining = &self.prefix[self.pos..];
+            let count = remaining.len().min(buf.len());
+            buf[..count].copy_from_slice(&remaining[..count]);
+            self.pos += count;
+            return Ok(count);
+        }
+        self.inner.read(buf)
+    }
+}
+
+impl Write for PrefixedStream {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.inner.write(buf)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.inner.flush()
+    }
+}
+
+impl super::websocket::NonblockingStream for PrefixedStream {
+    fn set_stream_nonblocking(&self, nonblocking: bool) -> std::io::Result<()> {
+        self.inner.set_nonblocking(nonblocking)
+    }
+}
+
 fn handle_http(
-    stream: &mut TcpStream,
+    mut stream: TcpStream,
     app: &AppHandle,
     hub: &Arc<RemoteHub>,
     sessions: &PtySessions,
     generation: u64,
 ) -> Result<(), String> {
-    let address = stream
+    let peer_addr = stream
         .peer_addr()
         .map(|address| address.to_string())
         .unwrap_or_else(|_| "Unknown device".into());
-    if hub.auth_blocked(&address) {
+    if hub.auth_blocked(&peer_addr) {
         return respond(
-            stream,
+            &mut stream,
             429,
             "application/json",
             r#"{"error":"Too many failed attempts"}"#,
@@ -112,18 +141,61 @@ fn handle_http(
     }
     if !hub.is_active(generation) {
         return respond(
-            stream,
+            &mut stream,
             403,
             "application/json",
             r#"{"error":"Remote control is disabled"}"#,
         );
     }
-    let (head, body) = read_request(stream)?;
+    let (head, body) = match read_request(&mut stream) {
+        Ok(parsed) => parsed,
+        Err(error) => {
+            let _ = respond(&mut stream, 400, "application/json", r#"{"error":"Bad request"}"#);
+            return Err(error);
+        }
+    };
+    let address = if hub.reach_mode() == "tunnel" {
+        header_value(&head, "cf-connecting-ip")
+            .filter(|ip| !ip.trim().is_empty())
+            .unwrap_or_else(|| peer_addr.clone())
+    } else {
+        peer_addr.clone()
+    };
+    if address != peer_addr && hub.auth_blocked(&address) {
+        return respond(
+            &mut stream,
+            429,
+            "application/json",
+            r#"{"error":"Too many failed attempts"}"#,
+        );
+    }
     let first = head.split("\r\n").next().unwrap_or("");
     let mut parts = first.split_whitespace();
     let method = parts.next().unwrap_or("");
     let target = parts.next().unwrap_or("/");
     let path = target.split('?').next().unwrap_or("/");
+
+    if (path == "/ws" || path == "/ws/")
+        && header_value(&head, "upgrade")
+            .map(|value| value.eq_ignore_ascii_case("websocket"))
+            .unwrap_or(false)
+    {
+        let prefix = format!("{head}\r\n\r\n").into_bytes();
+        let prefixed = PrefixedStream {
+            prefix,
+            pos: 0,
+            inner: stream,
+        };
+        super::websocket::handle_websocket_stream(
+            prefixed,
+            Arc::clone(hub),
+            Arc::clone(sessions),
+            generation,
+            address,
+        );
+        return Ok(());
+    }
+    let stream = &mut stream;
 
     if path == "/api/pair" && method == "POST" {
         let payload: PairRequest = serde_json::from_slice(&body).map_err(|e| e.to_string())?;
@@ -293,6 +365,12 @@ fn handle_http(
             200,
             "application/manifest+json",
             include_str!("../../../remote/manifest.webmanifest"),
+        ),
+        "/sw.js" => respond(
+            stream,
+            200,
+            "text/javascript; charset=utf-8",
+            include_str!("../../../remote/sw.js"),
         ),
         "/assets/agents/claude.png" => respond_immutable_asset_bytes(
             stream,

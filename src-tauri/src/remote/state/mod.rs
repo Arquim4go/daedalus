@@ -5,6 +5,7 @@ use serde::Serialize;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::net::IpAddr;
+use std::process::Child;
 use std::sync::atomic::{AtomicBool, AtomicU16, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{mpsc, LockResult, Mutex, MutexGuard};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -55,6 +56,12 @@ pub struct TailscaleStatus {
     pub ip: Option<String>,
 }
 
+#[derive(Clone, Serialize)]
+pub struct TunnelStatus {
+    pub available: bool,
+    pub url: Option<String>,
+}
+
 struct RemoteSession {
     id: usize,
     token: String,
@@ -96,6 +103,9 @@ pub struct RemoteHub {
     read_only: AtomicBool,
     allow_shell_input: AtomicBool,
     use_tailscale: AtomicBool,
+    reach_mode: Mutex<String>,
+    tunnel_url: Mutex<Option<String>>,
+    tunnel_child: Mutex<Option<Child>>,
     connections: AtomicUsize,
     sessions: Mutex<Vec<RemoteSession>>,
     failures: Mutex<HashMap<IpAddr, AuthFailures>>,
@@ -122,6 +132,9 @@ impl RemoteHub {
             read_only: AtomicBool::new(true),
             allow_shell_input: AtomicBool::new(false),
             use_tailscale: AtomicBool::new(false),
+            reach_mode: Mutex::new("lan".into()),
+            tunnel_url: Mutex::new(None),
+            tunnel_child: Mutex::new(None),
             connections: AtomicUsize::new(0),
             sessions: Mutex::new(Vec::new()),
             failures: Mutex::new(HashMap::new()),
@@ -173,6 +186,7 @@ impl RemoteHub {
         self.ws_port.store(0, Ordering::SeqCst);
         self.revoke_all();
         self.close_pairing_window();
+        self.stop_tunnel();
     }
 
     /// Shuts down only if `generation` is still the live one, so a listener
@@ -196,6 +210,7 @@ impl RemoteHub {
         self.ws_port.store(0, Ordering::SeqCst);
         self.revoke_all();
         self.close_pairing_window();
+        self.stop_tunnel();
         was_running
     }
 
@@ -257,6 +272,70 @@ impl RemoteHub {
 
     pub(crate) fn set_use_tailscale(&self, value: bool) {
         self.use_tailscale.store(value, Ordering::Relaxed);
+        if let Ok(mut mode) = self.reach_mode.lock() {
+            *mode = if value { "tailscale".into() } else { "lan".into() };
+        }
+    }
+
+    pub(crate) fn reach_mode(&self) -> String {
+        self.reach_mode
+            .lock()
+            .map(|mode| mode.clone())
+            .unwrap_or_else(|_| {
+                if self.use_tailscale() {
+                    "tailscale".into()
+                } else {
+                    "lan".into()
+                }
+            })
+    }
+
+    pub(crate) fn set_reach_mode(&self, mode: &str) {
+        let normalized = match mode {
+            "tailscale" | "tunnel" => mode,
+            _ => "lan",
+        };
+        self.use_tailscale
+            .store(normalized == "tailscale", Ordering::Relaxed);
+        if let Ok(mut current) = self.reach_mode.lock() {
+            *current = normalized.to_string();
+        }
+    }
+
+    pub(crate) fn tunnel_url(&self) -> Option<String> {
+        self.tunnel_url.lock().ok().and_then(|url| url.clone())
+    }
+
+    pub(crate) fn set_tunnel_url(&self, generation: u64, url: String) {
+        if !self.is_active(generation) {
+            return;
+        }
+        if let Ok(mut slot) = self.tunnel_url.lock() {
+            *slot = Some(url);
+        }
+        if let Ok(mut cache) = self.qr_cache.lock() {
+            *cache = None;
+        }
+    }
+
+    pub(crate) fn set_tunnel_child(&self, child: Option<Child>) {
+        if let Ok(mut slot) = self.tunnel_child.lock() {
+            if let Some(mut previous) = slot.take() {
+                let _ = previous.kill();
+                let _ = previous.wait();
+            }
+            *slot = child;
+        }
+    }
+
+    pub(crate) fn stop_tunnel(&self) {
+        self.set_tunnel_child(None);
+        if let Ok(mut slot) = self.tunnel_url.lock() {
+            *slot = None;
+        }
+        if let Ok(mut cache) = self.qr_cache.lock() {
+            *cache = None;
+        }
     }
 
     pub(crate) fn try_acquire_connection(&self, max: usize) -> bool {
@@ -285,10 +364,10 @@ impl RemoteHub {
         // string, which fails `IpAddr` parsing in `bind_listener` — the
         // listener then refuses to bind at all instead of silently falling
         // back to the LAN (or any wider) address.
-        let ip = if self.use_tailscale.load(Ordering::Relaxed) {
-            tailscale_ip().unwrap_or_default()
-        } else {
-            local_ip()
+        let ip = match self.reach_mode().as_str() {
+            "tailscale" => tailscale_ip().unwrap_or_default(),
+            "tunnel" => "127.0.0.1".into(),
+            _ => local_ip(),
         };
         if let Ok(mut host) = self.host.lock() {
             *host = ip;
@@ -340,6 +419,11 @@ impl RemoteHub {
         }
         let port = self.http_port.load(Ordering::SeqCst);
         let token = self.pairing_token.lock().ok()?.clone();
+        if self.reach_mode() == "tunnel" {
+            return self
+                .tunnel_url()
+                .map(|url| format!("{}/?pair={}", url.trim_end_matches('/'), token));
+        }
         (port != 0).then(|| format!("http://{}:{}/?pair={}", self.host(), port, token))
     }
 
@@ -372,6 +456,40 @@ impl RemoteHub {
                     .collect()
             })
             .unwrap_or_default();
+        let reach_mode = self.reach_mode();
+        let tunnel_url = if reach_mode == "tunnel" {
+            self.tunnel_url()
+        } else {
+            None
+        };
+        let http_url = if enabled && http_port != 0 {
+            if reach_mode == "tunnel" {
+                tunnel_url.clone()
+            } else {
+                Some(format!("http://{host}:{http_port}"))
+            }
+        } else {
+            None
+        };
+        let ws_url = if enabled && ws_port != 0 {
+            if reach_mode == "tunnel" {
+                tunnel_url.as_ref().map(|url| {
+                    let base = url.trim_end_matches('/');
+                    let wss = if let Some(rest) = base.strip_prefix("https://") {
+                        format!("wss://{rest}")
+                    } else if let Some(rest) = base.strip_prefix("http://") {
+                        format!("ws://{rest}")
+                    } else {
+                        base.to_string()
+                    };
+                    format!("{wss}/ws")
+                })
+            } else {
+                Some(format!("ws://{host}:{ws_port}"))
+            }
+        } else {
+            None
+        };
         RemoteInfo {
             enabled,
             connected_devices: devices.len(),
@@ -380,18 +498,14 @@ impl RemoteHub {
             session_expiry_secs: self.session_expiry_secs.load(Ordering::Relaxed),
             read_only: self.read_only.load(Ordering::Relaxed),
             allow_shell_input: self.allow_shell_input.load(Ordering::Relaxed),
-            reach_mode: if self.use_tailscale() {
-                "tailscale".into()
-            } else {
-                "lan".into()
-            },
+            reach_mode,
             pairing_open: pairing_url.is_some(),
             pairing_expires_in: self.pairing_remaining(),
             devices,
             pairing_url,
             qr_svg,
-            http_url: (enabled && http_port != 0).then(|| format!("http://{host}:{http_port}")),
-            ws_url: (enabled && ws_port != 0).then(|| format!("ws://{host}:{ws_port}")),
+            http_url,
+            ws_url,
         }
     }
 

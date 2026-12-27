@@ -1994,7 +1994,7 @@ function connectSocket() {
   )
     return
   setConnectionState('connecting')
-  socket = new WebSocket(`${wsBase}/`)
+  socket = new WebSocket(wsBase.endsWith('/ws') ? wsBase : `${wsBase}/`)
   socket.onopen = () => {
     socketAuthenticated = false
     socket.send(

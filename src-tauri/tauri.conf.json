@@ -89,7 +89,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDdERjQwQTVDMDJFMDY3QzQKUldURVorQUNYQXIwZlpTZjNhc1dNamhiSERnalducjJCdDdiR0NFYy8ydnJqcU52VG05cFNqcHUK",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDIzMDU2MDlEMTEyQThFNDUKUldSRmppb1JuV0FGSTlscW9JWGRmcFNiRE1mYmFKNko2Y2xKMkhzdXBOek83KzNvYUVZcWp6K1YK",
       "endpoints": ["https://github.com/Arquim4go/daedalus/releases/latest/download/latest.json"],
       "windows": {
         "installMode": "passive"

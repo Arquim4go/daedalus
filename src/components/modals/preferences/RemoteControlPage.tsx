@@ -10,8 +10,10 @@ import {
   remoteControlInfo,
   remoteControlRevoke,
   remoteControlTailscaleStatus,
+  remoteControlTunnelStatus,
   revokeRemoteControlDevice,
   type TailscaleStatus,
+  type TunnelStatus,
 } from '../../../lib/tauri'
 import { useProjectsStore } from '../../../stores/projectsStore'
 import { Button } from '../../ui/Button'
@@ -29,6 +31,7 @@ export function RemoteControlPage() {
   const setPreferences = useProjectsStore((state) => state.setPreferences)
   const [info, setInfo] = useState<RemoteControlInfo | null>(null)
   const [tailscale, setTailscale] = useState<TailscaleStatus | null>(null)
+  const [tunnel, setTunnel] = useState<TunnelStatus | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -51,10 +54,14 @@ export function RemoteControlPage() {
   }, [refresh])
 
   useEffect(() => {
-    const check = () =>
+    const check = () => {
       void remoteControlTailscaleStatus()
         .then(setTailscale)
         .catch(() => undefined)
+      void remoteControlTunnelStatus()
+        .then(setTunnel)
+        .catch(() => undefined)
+    }
     check()
     // Spawns the Tailscale CLI on every tick — a slower poll than the info
     // refresh above is deliberate, not an oversight.
@@ -143,6 +150,7 @@ export function RemoteControlPage() {
           setPreferences={setPreferences}
           info={info}
           tailscale={tailscale}
+          tunnel={tunnel}
           busy={busy}
           parts={REACH_PARTS}
         />
@@ -202,6 +210,7 @@ export function RemoteControlPage() {
           setPreferences={setPreferences}
           info={info}
           tailscale={tailscale}
+          tunnel={tunnel}
           busy={busy}
           parts={SECURITY_PARTS}
         />

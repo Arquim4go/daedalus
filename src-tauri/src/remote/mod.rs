@@ -18,6 +18,7 @@ mod commands;
 mod http;
 mod pty_bridge;
 mod state;
+mod tunnel;
 mod util;
 mod websocket;
 mod workspace;
@@ -33,7 +34,7 @@ use crate::pty::PtySessions;
 
 pub use commands::*;
 #[allow(unused_imports)]
-pub use state::{RemoteDeviceInfo, RemoteHub, RemoteInfo, TailscaleStatus};
+pub use state::{RemoteDeviceInfo, RemoteHub, RemoteInfo, TailscaleStatus, TunnelStatus};
 
 const HTTP_START: u16 = 9340;
 const HTTP_END: u16 = 9360;
@@ -174,6 +175,12 @@ where
 
     let ws_hub = Arc::clone(hub);
     thread::spawn(move || websocket::run_websocket(websocket, app, ws_hub, sessions, generation));
+    if hub.reach_mode() == "tunnel" {
+        if let Err(err) = tunnel::start_tunnel(http_port, Arc::clone(hub), generation) {
+            hub.shutdown();
+            return Err(err);
+        }
+    }
     eprintln!("[remote] LAN client available at http://{host}:{http_port}");
     Ok(())
 }

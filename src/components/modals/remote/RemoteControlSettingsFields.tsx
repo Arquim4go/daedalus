@@ -5,6 +5,7 @@ import type { useT } from '../../../lib/i18n'
 import {
   type RemoteControlInfo,
   type TailscaleStatus,
+  type TunnelStatus,
   writeClipboardText,
 } from '../../../lib/tauri'
 import type { Preferences } from '../../../lib/types'
@@ -25,6 +26,7 @@ type RemoteControlSettingsFieldsProps = {
   setPreferences: (partial: Partial<Preferences>) => void
   info: RemoteControlInfo | null
   tailscale: TailscaleStatus | null
+  tunnel?: TunnelStatus | null
   busy: boolean
   reachHeading?: ReactNode
   parts?: Array<'reach' | 'security'>
@@ -36,10 +38,13 @@ export function RemoteControlSettingsFields({
   setPreferences,
   info,
   tailscale,
+  tunnel,
   busy,
   reachHeading,
   parts = ['reach', 'security'],
 }: RemoteControlSettingsFieldsProps) {
+  const reachMode =
+    preferences.remoteReachMode ?? (preferences.remoteUseTailscale ? 'tailscale' : 'lan')
   const readOnly = preferences.remoteReadOnly
   const allowShellInput = preferences.remoteAllowShellInput
   const showReach = parts.includes('reach')
@@ -65,14 +70,24 @@ export function RemoteControlSettingsFields({
             <span>{t('remote.reachTitle')}</span>
             <Dropdown
               rootClassName={styles.select}
-              value={preferences.remoteUseTailscale ? 'tailscale' : 'lan'}
-              onChange={(rawValue) =>
-                setPreferences({ remoteUseTailscale: rawValue === 'tailscale' })
-              }
+              value={reachMode}
+              onChange={(rawValue) => {
+                const mode =
+                  rawValue === 'tailscale' || rawValue === 'tunnel' ? rawValue : 'lan'
+                setPreferences({
+                  remoteReachMode: mode,
+                  remoteUseTailscale: mode === 'tailscale',
+                })
+              }}
               disabled={busy}
               ariaLabel={t('remote.reachTitle')}
               options={[
                 { value: 'lan', label: t('remote.reachLan') },
+                {
+                  value: 'tunnel',
+                  label: 'Sem VPN (Cloudflare Tunnel)',
+                  disabled: tunnel ? tunnel.available !== true : false,
+                },
                 {
                   value: 'tailscale',
                   label: t('remote.reachTailscale'),
@@ -82,11 +97,17 @@ export function RemoteControlSettingsFields({
             />
           </label>
           <p className={styles.hint}>
-            {tailscale?.available
-              ? t('remote.reachTailscaleHint')
-              : t('remote.reachTailscaleUnavailable')}
+            {reachMode === 'tunnel'
+              ? tunnel?.available === false
+                ? 'Instale o cloudflared (winget install Cloudflare.cloudflared) para ativar o acesso remoto sem VPN.'
+                : info?.http_url
+                  ? `Túnel ativo sem VPN: ${info.http_url}`
+                  : 'Conecta pelo 4G/5G ou outro Wi-Fi sem precisar instalar VPN no celular. Abra a URL no navegador do celular e toque em "Instalar aplicativo" para usar como app.'
+              : tailscale?.available
+                ? t('remote.reachTailscaleHint')
+                : t('remote.reachTailscaleUnavailable')}
           </p>
-          {!tailscale?.available ? (
+          {reachMode !== 'tunnel' && !tailscale?.available ? (
             <div className={styles.downloadRow}>
               <code>{t('remote.reachTailscaleDownloadUrl')}</code>
               <button

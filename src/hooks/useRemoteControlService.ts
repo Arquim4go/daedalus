@@ -41,6 +41,11 @@ export function useRemoteControlService() {
   const readOnly = useProjectsStore((store) => store.preferences.remoteReadOnly)
   const allowShellInput = useProjectsStore((store) => store.preferences.remoteAllowShellInput)
   const useTailscale = useProjectsStore((store) => store.preferences.remoteUseTailscale)
+  const reachMode = useProjectsStore(
+    (store) =>
+      store.preferences.remoteReachMode ??
+      (store.preferences.remoteUseTailscale ? 'tailscale' : 'lan'),
+  )
 
   useEffect(() => {
     if (!hydrated) return
@@ -83,7 +88,7 @@ export function useRemoteControlService() {
           setRemoteControlShellInput(allowShellInput),
         ])
         if (sequence !== syncSequence.current) return
-        await setRemoteControlReachMode(useTailscale)
+        await setRemoteControlReachMode(useTailscale, reachMode)
         if (sequence !== syncSequence.current) return
 
         const status = await setRemoteControlEnabled(true, requestId)
@@ -126,7 +131,7 @@ export function useRemoteControlService() {
     }
 
     syncQueue.current = syncQueue.current.catch(() => undefined).then(sync)
-  }, [allowShellInput, enabled, expiry, hydrated, maxDevices, readOnly, useTailscale])
+  }, [allowShellInput, enabled, expiry, hydrated, maxDevices, reachMode, readOnly, useTailscale])
 
   useEffect(() => {
     if (!hydrated) return

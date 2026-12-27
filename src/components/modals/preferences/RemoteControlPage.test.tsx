@@ -6,6 +6,7 @@ import type { RemoteControlInfo } from '../../../lib/tauri'
 const mocks = vi.hoisted(() => ({
   info: vi.fn<() => Promise<RemoteControlInfo>>(),
   tailscale: vi.fn(async () => ({ installed: false, connected: false })),
+  tunnel: vi.fn(async () => ({ available: true, url: null })),
 }))
 
 vi.mock('../../../lib/tauri', () => ({
@@ -14,6 +15,7 @@ vi.mock('../../../lib/tauri', () => ({
   remoteControlInfo: mocks.info,
   remoteControlRevoke: vi.fn(),
   remoteControlTailscaleStatus: mocks.tailscale,
+  remoteControlTunnelStatus: mocks.tunnel,
   revokeRemoteControlDevice: vi.fn(),
 }))
 

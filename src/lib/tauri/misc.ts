@@ -132,14 +132,29 @@ export type TailscaleStatus = {
   ip: string | null
 }
 
+export type TunnelStatus = {
+  available: boolean
+  url: string | null
+}
+
 /** Side-effect-free: safe to poll to decide whether the Tailscale reach mode is selectable. */
 export async function remoteControlTailscaleStatus(): Promise<TailscaleStatus> {
   return invoke<TailscaleStatus>('remote_control_tailscale_status')
 }
 
+export async function remoteControlTunnelStatus(): Promise<TunnelStatus> {
+  return invoke<TunnelStatus>('remote_control_tunnel_status')
+}
+
 /** Rejects when a live reach-mode switch could not rebind; remote control is then off. */
-export async function setRemoteControlReachMode(useTailscale: boolean): Promise<RemoteControlInfo> {
-  return invoke<RemoteControlInfo>('remote_control_set_reach_mode', { useTailscale })
+export async function setRemoteControlReachMode(
+  useTailscale: boolean,
+  reachMode?: 'lan' | 'tailscale' | 'tunnel',
+): Promise<RemoteControlInfo> {
+  return invoke<RemoteControlInfo>('remote_control_set_reach_mode', {
+    useTailscale,
+    reachMode: reachMode ?? null,
+  })
 }
 
 /** Fires when the backend turns remote control off on its own after a long idle period. */

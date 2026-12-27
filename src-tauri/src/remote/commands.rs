@@ -87,24 +87,33 @@ pub fn remote_control_tailscale_status() -> TailscaleStatus {
     }
 }
 
+#[tauri::command(async)]
+pub fn remote_control_tunnel_status() -> super::TunnelStatus {
+    let remote = hub();
+    super::TunnelStatus {
+        available: super::tunnel::find_cloudflared_cli().is_some(),
+        url: remote.tunnel_url(),
+    }
+}
+
 #[tauri::command]
 pub fn remote_control_set_reach_mode(
     app: AppHandle,
     sessions: tauri::State<'_, PtySessions>,
     use_tailscale: bool,
+    reach_mode: Option<String>,
 ) -> Result<RemoteInfo, String> {
     let remote = hub();
-    let changed = remote.use_tailscale() != use_tailscale;
-    remote.set_use_tailscale(use_tailscale);
+    let target_mode = reach_mode
+        .as_deref()
+        .unwrap_or(if use_tailscale { "tailscale" } else { "lan" });
+    let normalized = match target_mode {
+        "tailscale" | "tunnel" => target_mode,
+        _ => "lan",
+    };
+    let changed = remote.reach_mode() != normalized;
+    remote.set_reach_mode(normalized);
     if changed {
-        // The listeners are bound to a specific host resolved at start time;
-        // flipping the flag alone would leave them on the old address, so a
-        // live mode switch has to rebind through a full stop/start. Only do
-        // this when the mode actually changed — this command is re-sent on
-        // every preference sync, and restarting unconditionally would drop
-        // paired devices and close the pairing window on unrelated changes
-        // (read-only, shell input, max devices, ...). `restart` is a no-op
-        // while remote control is off, and leaves it off if rebinding fails.
         restart(app, Arc::clone(sessions.inner()))?;
     }
     Ok(remote.info())

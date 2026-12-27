@@ -1,6 +1,7 @@
 //! The LAN WebSocket listener: per-device streaming of terminal output.
 
 use serde_json::{json, Value};
+use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::{mpsc, Arc};
 use std::thread;
@@ -59,8 +60,26 @@ pub(crate) fn run_websocket(
 const OUTBOX_MESSAGES: usize = 256;
 const MAX_WRITE_BUFFER: usize = 4 * 1024 * 1024;
 
-fn allowed_origin(hub: &RemoteHub) -> String {
-    format!("http://{}:{}", hub.host(), hub.http_port())
+pub(crate) trait NonblockingStream: Read + Write {
+    fn set_stream_nonblocking(&self, nonblocking: bool) -> std::io::Result<()>;
+}
+
+impl NonblockingStream for TcpStream {
+    fn set_stream_nonblocking(&self, nonblocking: bool) -> std::io::Result<()> {
+        self.set_nonblocking(nonblocking)
+    }
+}
+
+fn origin_allowed(hub: &RemoteHub, origin: &str) -> bool {
+    if origin == format!("http://{}:{}", hub.host(), hub.http_port()) {
+        return true;
+    }
+    if let Some(tunnel_url) = hub.tunnel_url() {
+        if origin == tunnel_url.trim_end_matches('/') {
+            return true;
+        }
+    }
+    false
 }
 
 fn handle_websocket(
@@ -70,12 +89,21 @@ fn handle_websocket(
     generation: u64,
     address: String,
 ) {
+    let _ = stream.set_read_timeout(Some(SOCKET_TIMEOUT));
+    let _ = stream.set_write_timeout(Some(SOCKET_TIMEOUT));
+    handle_websocket_stream(stream, hub, sessions, generation, address);
+}
+
+pub(crate) fn handle_websocket_stream<S: NonblockingStream>(
+    stream: S,
+    hub: Arc<RemoteHub>,
+    sessions: PtySessions,
+    generation: u64,
+    address: String,
+) {
     if hub.auth_blocked(&address) {
         return;
     }
-    let _ = stream.set_read_timeout(Some(SOCKET_TIMEOUT));
-    let _ = stream.set_write_timeout(Some(SOCKET_TIMEOUT));
-    let expected_origin = allowed_origin(&hub);
     let config = WebSocketConfig::default().max_write_buffer_size(MAX_WRITE_BUFFER);
     let handshake = accept_hdr_with_config(
         stream,
@@ -85,7 +113,7 @@ fn handle_websocket(
             .and_then(|value| value.to_str().ok())
         {
             None => Ok(response),
-            Some(origin) if origin == expected_origin => Ok(response),
+            Some(origin) if origin_allowed(&hub, origin) => Ok(response),
             Some(_) => Err(ErrorResponse::new(Some("Origin not allowed".into()))),
         },
         Some(config),
@@ -94,7 +122,7 @@ fn handle_websocket(
         Ok(socket) => socket,
         Err(_) => return,
     };
-    let _ = socket.get_mut().set_nonblocking(true);
+    let _ = socket.get_mut().set_stream_nonblocking(true);
     let (tx, rx) = mpsc::sync_channel::<String>(OUTBOX_MESSAGES);
     let mut unattached_tx = Some(tx);
     let opened_at = Instant::now();
