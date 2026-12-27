@@ -19,8 +19,25 @@ body {
   min-height: 100vh;
   min-height: 100dvh;
   margin: 0;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  overflow-x: hidden;
   background: var(--bg);
   color: var(--fg);
+}
+.msg-body,
+.msg-body code,
+.msg-body pre,
+.chat-title,
+.file-item {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  max-width: 100%;
+}
+.msg-body img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 10px;
 }
 button,
 input,

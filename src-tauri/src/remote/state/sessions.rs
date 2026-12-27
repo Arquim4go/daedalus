@@ -20,8 +20,16 @@ impl RemoteHub {
         }
         self.prune_expired();
         let mut sessions = self.sessions.lock().map_err(|_| "Pairing unavailable")?;
-        if sessions.len() >= self.max_devices.load(Ordering::Relaxed) {
-            return Err("Maximum remote devices reached");
+        let max_devices = self.max_devices.load(Ordering::Relaxed);
+        if sessions.len() >= max_devices {
+            if let Some(pos) = sessions
+                .iter()
+                .position(|session| session.sender.is_none() && session.name == name)
+            {
+                sessions.remove(pos);
+            } else {
+                return Err("Maximum remote devices reached");
+            }
         }
         let lifetime = self.session_expiry_secs.load(Ordering::Relaxed);
         let id = self.next_session_id.fetch_add(1, Ordering::Relaxed);

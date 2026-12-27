@@ -625,6 +625,21 @@ function renderWorkspaceList(filter) {
   )
 }
 
+function shouldShowApkBanner() {
+  try {
+    if (localStorage.getItem('daedalus.remote.hideApkBanner') === '1') return false
+    if (window.Capacitor) return false
+    if (window.matchMedia?.('(display-mode: standalone)')?.matches) return false
+    if (/iPhone|iPad|iPod/i.test(navigator.userAgent)) return false
+    return (
+      /Android|Mobi/i.test(navigator.userAgent) ||
+      (navigator.maxTouchPoints > 1 && window.innerWidth <= 900)
+    )
+  } catch {
+    return false
+  }
+}
+
 function renderHome(filter = currentFilter) {
   stateView = null
   selected = null
@@ -634,9 +649,22 @@ function renderHome(filter = currentFilter) {
     (total, project) => total + (project.chats || []).length,
     0,
   )
+  const apkBanner = shouldShowApkBanner()
+    ? `<div id="apk-banner" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;margin-bottom:14px;background:#141417;border:1px solid #27272a;border-radius:12px;color:#f4f4f5;">
+        <div style="display:flex;flex-direction:column;gap:2px;min-width:0;">
+          <strong style="font-size:13px;">App Daedalus para Android</strong>
+          <span style="font-size:11px;color:#a1a1aa;">Use em tela cheia com leitor de QR Code (ou continue no navegador).</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+          <a href="https://github.com/Arquim4go/daedalus/releases/latest/download/daedalus-mobile.apk" target="_blank" rel="noopener" style="background:#f97316;color:#09090b;text-decoration:none;font-weight:600;font-size:12px;padding:7px 11px;border-radius:8px;white-space:nowrap;">Baixar APK</a>
+          <button id="apk-banner-close" type="button" aria-label="Continuar no navegador" style="background:#27272a;color:#d4d4d8;border:0;border-radius:8px;padding:7px 9px;font-size:12px;cursor:pointer;">✕</button>
+        </div>
+      </div>`
+    : ''
   app.innerHTML = `<div class="app-frame">
     <header class="topbar">${brandMarkup(t('home.workspace'))}${connectionPill()}</header>
     <main class="page home-page">
+      ${apkBanner}
       <section class="home-intro"><div><h1>${t('home.title')}</h1><p>${t('home.description')}</p></div><span class="chat-total">${plural('home.activeChats', 'home.activeChatsPlural', chatCount)}</span></section>
       <label class="search-field">${icons.search}<span class="sr-only">${t('home.search')}</span><input id="search" value="${escapeHtml(filter)}" placeholder="${t('home.search')}" autocomplete="off"></label>
       <div id="workspace-list"></div>
@@ -645,6 +673,12 @@ function renderHome(filter = currentFilter) {
   rendered = true
   updateBrandAssets()
   renderWorkspaceList(filter)
+  document.querySelector('#apk-banner-close')?.addEventListener('click', () => {
+    document.querySelector('#apk-banner')?.remove()
+    try {
+      localStorage.setItem('daedalus.remote.hideApkBanner', '1')
+    } catch {}
+  })
   const search = document.querySelector('#search')
   search.addEventListener('input', (event) => renderWorkspaceList(event.target.value))
   setConnectionState(connectionState)
@@ -1974,7 +2008,7 @@ function bindComposer() {
   })
 }
 
-function openChat(ptyId) {
+function openChat(ptyId, fromPopState = false) {
   selected = ptyId
   ptySize = { ...DEFAULT_PTY_SIZE }
   transcript = null
@@ -1984,8 +2018,32 @@ function openChat(ptyId) {
     isChatMode || (supportsMessages(ptyId) && localStorage.getItem(CHAT_VIEW_KEY) !== 'terminal')
       ? 'messages'
       : 'terminal'
+  if (!fromPopState && window.history?.pushState) {
+    window.history.pushState({ remoteView: 'chat', ptyId }, '')
+  }
   renderChat()
 }
+
+window.addEventListener('popstate', (event) => {
+  const modal = document.querySelector('#file-modal, .image-lightbox, .remote-modal')
+  if (modal) {
+    modal.remove()
+    return
+  }
+  const st = event.state
+  if (st && st.remoteView === 'chat' && st.ptyId) {
+    if (selected !== st.ptyId) openChat(st.ptyId, true)
+    return
+  }
+  if (selected) {
+    if (chatView !== 'messages' && supportsMessages(selected)) {
+      chatView = 'messages'
+      renderChat()
+      return
+    }
+    renderHome()
+  }
+})
 function connectSocket() {
   if (!wsBase || !sessionToken) return
   if (

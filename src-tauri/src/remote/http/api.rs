@@ -184,7 +184,24 @@ pub(super) fn handle_api(
         let resolved = if candidate.is_absolute() || cwd.trim().is_empty() {
             candidate
         } else {
-            std::path::PathBuf::from(cwd.trim()).join(candidate)
+            let base = std::path::PathBuf::from(cwd.trim());
+            let direct = base.join(&candidate);
+            if direct.is_file() {
+                direct
+            } else {
+                let mut found = None;
+                let mut ancestor = base.parent();
+                for _ in 0..3 {
+                    let Some(dir) = ancestor else { break };
+                    let probe = dir.join(&candidate);
+                    if probe.is_file() {
+                        found = Some(probe);
+                        break;
+                    }
+                    ancestor = dir.parent();
+                }
+                found.unwrap_or(direct)
+            }
         };
         let lower = resolved.to_string_lossy().to_lowercase();
         let blocked = [
