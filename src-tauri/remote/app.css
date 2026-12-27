@@ -1689,6 +1689,8 @@ svg {
   position: fixed;
   inset: 0;
   z-index: 999;
+  padding-top: max(12px, env(safe-area-inset-top, 12px));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
   background: rgba(0, 0, 0, 0.94);
   display: flex;
   flex-direction: column;
@@ -1696,6 +1698,7 @@ svg {
 
 .remote-image-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;

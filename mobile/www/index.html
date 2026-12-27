@@ -244,10 +244,11 @@
         try {
           const parsed = new URL(cleaned)
           localStorage.setItem(LAST_URL_KEY, parsed.origin)
+          parsed.searchParams.set('app', '1')
+          window.location.href = parsed.toString()
         } catch {
-          // ignore
+          window.location.href = cleaned
         }
-        window.location.href = cleaned
       }
 
       async function startScanner() {

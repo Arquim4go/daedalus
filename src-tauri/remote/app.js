@@ -627,8 +627,13 @@ function renderWorkspaceList(filter) {
 
 function shouldShowApkBanner() {
   try {
-    if (localStorage.getItem('daedalus.remote.hideApkBanner') === '1') return false
     if (window.Capacitor) return false
+    if (/DaedalusMobileApp/i.test(navigator.userAgent)) return false
+    if (new URLSearchParams(window.location.search).get('app') === '1') {
+      localStorage.setItem('daedalus.remote.hideApkBanner', '1')
+      return false
+    }
+    if (localStorage.getItem('daedalus.remote.hideApkBanner') === '1') return false
     if (window.matchMedia?.('(display-mode: standalone)')?.matches) return false
     if (/iPhone|iPad|iPod/i.test(navigator.userAgent)) return false
     return (
@@ -1143,6 +1148,9 @@ function openRemoteImageModal(url, rawPath) {
   </div>
   <div class="remote-image-stage"><img src="${escapeHtml(url)}" alt="${escapeHtml(rawPath || 'image')}" /></div>`
   document.body.appendChild(modal)
+  if (window.history?.pushState) {
+    window.history.pushState({ remoteView: 'image-modal' }, '')
+  }
   modal.querySelector('[data-close-img]').addEventListener('click', () => modal.remove())
   modal.addEventListener('click', (e) => {
     if (e.target === modal || e.target.classList.contains('remote-image-stage')) modal.remove()
@@ -2025,7 +2033,7 @@ function openChat(ptyId, fromPopState = false) {
 }
 
 window.addEventListener('popstate', (event) => {
-  const modal = document.querySelector('#file-modal, .image-lightbox, .remote-modal')
+  const modal = document.querySelector('#remote-image-modal, #file-modal, .image-lightbox, .remote-modal')
   if (modal) {
     modal.remove()
     return
