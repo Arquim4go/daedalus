@@ -875,7 +875,7 @@ const FILE_EXT_RE =
   /\.(png|jpe?g|webp|gif|svg|bmp|ico|pdf|md|txt|log|json|html?|csv|zip|ts|tsx|js|jsx|py|rs|lua|css|toml|ya?ml)(?:[#?].*)?$/i
 
 function activeRemoteCwd() {
-  const current = sessions.find((s) => s.id === selected)
+  const current = findChat(selected)
   return current?.cwd || ''
 }
 
