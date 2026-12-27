@@ -16,6 +16,29 @@
     <link rel="stylesheet" href="/app.css" />
   </head>
   <body>
+    <div
+      id="apk-banner"
+      style="display:none; align-items:center; justify-content:space-between; gap:10px; padding:10px 14px; background:#141417; border-bottom:1px solid #27272a; color:#f4f4f5; font-family:system-ui,-apple-system,sans-serif; font-size:13px;"
+    >
+      <div style="display:flex; flex-direction:column; gap:2px; min-width:0;">
+        <strong style="font-size:13px;">App Daedalus para Android</strong>
+        <span style="font-size:11px; color:#a1a1aa;">Tela cheia e leitor de QR Code nativo (ou continue no navegador).</span>
+      </div>
+      <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
+        <a
+          href="https://github.com/Arquim4go/daedalus/releases/latest/download/daedalus-mobile.apk"
+          target="_blank"
+          rel="noopener"
+          style="background:#f97316; color:#09090b; text-decoration:none; font-weight:600; font-size:12px; padding:7px 11px; border-radius:8px; white-space:nowrap;"
+        >Baixar APK</a>
+        <button
+          id="apk-banner-close"
+          type="button"
+          aria-label="Continuar no navegador"
+          style="background:#27272a; color:#d4d4d8; border:0; border-radius:8px; padding:7px 9px; font-size:12px; cursor:pointer;"
+        >✕</button>
+      </div>
+    </div>
     <main id="app">
       <div class="splash" aria-label="Daedalus Remote">
         <img class="splash-logo" src="/brand-icon.png" alt="" data-brand-icon />
@@ -31,6 +54,24 @@
           navigator.serviceWorker.register('/sw.js').catch(() => {})
         })
       }
+      ;(() => {
+        try {
+          const isAndroid = /Android/i.test(navigator.userAgent)
+          const isApp =
+            Boolean(window.Capacitor) ||
+            (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
+          const dismissed = localStorage.getItem('daedalus.remote.hideApkBanner') === '1'
+          const banner = document.getElementById('apk-banner')
+          const closeBtn = document.getElementById('apk-banner-close')
+          if (banner && isAndroid && !isApp && !dismissed) {
+            banner.style.display = 'flex'
+            closeBtn?.addEventListener('click', () => {
+              banner.style.display = 'none'
+              localStorage.setItem('daedalus.remote.hideApkBanner', '1')
+            })
+          }
+        } catch {}
+      })()
     </script>
   </body>
 </html>
