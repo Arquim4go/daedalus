@@ -181,9 +181,9 @@ pub(super) fn handle_api(
             .unwrap_or(raw_path.trim());
         let cleaned = cleaned.split('#').next().unwrap_or(cleaned);
         let candidate = std::path::PathBuf::from(cleaned);
-        let resolved = if candidate.is_absolute() || cwd.trim().is_empty() {
-            candidate
-        } else {
+        let resolved = if candidate.is_absolute() {
+            candidate.clone()
+        } else if !cwd.trim().is_empty() {
             let base = std::path::PathBuf::from(cwd.trim());
             let direct = base.join(&candidate);
             if direct.is_file() {
@@ -202,6 +202,36 @@ pub(super) fn handle_api(
                 }
                 found.unwrap_or(direct)
             }
+        } else {
+            candidate.clone()
+        };
+        let resolved = if resolved.is_file() || candidate.is_absolute() {
+            resolved
+        } else {
+            let doc = super::super::appearance::projects_document(app);
+            let mut found = None;
+            for root in super::super::workspace::shared_project_roots(&doc) {
+                let root_path = std::path::PathBuf::from(&root);
+                let direct = root_path.join(&candidate);
+                if direct.is_file() {
+                    found = Some(direct);
+                    break;
+                }
+                let mut ancestor = root_path.parent();
+                for _ in 0..2 {
+                    let Some(dir) = ancestor else { break };
+                    let probe = dir.join(&candidate);
+                    if probe.is_file() {
+                        found = Some(probe);
+                        break;
+                    }
+                    ancestor = dir.parent();
+                }
+                if found.is_some() {
+                    break;
+                }
+            }
+            found.unwrap_or(resolved)
         };
         let lower = resolved.to_string_lossy().to_lowercase();
         let blocked = [

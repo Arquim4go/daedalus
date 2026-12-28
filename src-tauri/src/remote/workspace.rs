@@ -126,7 +126,7 @@ pub(crate) fn project_exists(app: &AppHandle, project_id: &str) -> bool {
 
 /// Folders of projects that share at least one terminal: the only places whose orchestrator
 /// workers a paired device may see.
-fn shared_project_roots(document: &Value) -> Vec<String> {
+pub(crate) fn shared_project_roots(document: &Value) -> Vec<String> {
     let mut roots = Vec::new();
     for project in document
         .get("projects")
@@ -326,6 +326,11 @@ pub(crate) fn workspace_snapshot(app: &AppHandle) -> Result<Value, String> {
         .cloned()
         .unwrap_or_default()
     {
+        let project_cwd = project
+            .get("defaultCwd")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty());
         let mut chats = Vec::new();
         for terminal in project
             .get("terminals")
@@ -345,6 +350,11 @@ pub(crate) fn workspace_snapshot(app: &AppHandle) -> Result<Value, String> {
                 .get("customName")
                 .and_then(Value::as_bool)
                 .unwrap_or(false);
+            let terminal_cwd = terminal
+                .get("cwd")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|s| !s.is_empty());
             let is_chat_pane = terminal.get("kind").and_then(Value::as_str) == Some("chat");
             if is_chat_pane {
                 if let Some(conv_id) = terminal
@@ -365,6 +375,15 @@ pub(crate) fn workspace_snapshot(app: &AppHandle) -> Result<Value, String> {
                     let agent = conv
                         .and_then(|c| c.get("agent").and_then(Value::as_str))
                         .unwrap_or("claude");
+                    let conv_cwd = conv
+                        .and_then(|c| {
+                            c.get("cwd")
+                                .or_else(|| c.get("projectPath"))
+                                .and_then(Value::as_str)
+                        })
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty());
+                    let chat_cwd = conv_cwd.or(terminal_cwd).or(project_cwd).unwrap_or("");
                     let planner_id = format!("chat-{conv_id}");
                     let orch = planner_stats(&board, &planner_id);
                     let account_email = if agent == "claude" {
@@ -378,6 +397,7 @@ pub(crate) fn workspace_snapshot(app: &AppHandle) -> Result<Value, String> {
                         "kind": "chat",
                         "name": display_name,
                         "agent": agent,
+                        "cwd": chat_cwd,
                         "terminalId": terminal_id,
                         "accountEmail": account_email,
                         "isOrchestrator": orch.is_some(),
@@ -409,6 +429,14 @@ pub(crate) fn workspace_snapshot(app: &AppHandle) -> Result<Value, String> {
                     .get("type")
                     .and_then(Value::as_str)
                     .unwrap_or("shell");
+                let tab_cwd = tab
+                    .get("cwd")
+                    .and_then(Value::as_str)
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .or(terminal_cwd)
+                    .or(project_cwd)
+                    .unwrap_or("");
                 let config_dir = tab
                     .get("claudeConfigDir")
                     .and_then(Value::as_str)
@@ -425,6 +453,7 @@ pub(crate) fn workspace_snapshot(app: &AppHandle) -> Result<Value, String> {
                     "kind": "terminal",
                     "name": display_name,
                     "agent": agent,
+                    "cwd": tab_cwd,
                     "terminalId": terminal_id,
                     "accountEmail": account_email,
                     "isOrchestrator": orch.is_some(),
@@ -437,6 +466,7 @@ pub(crate) fn workspace_snapshot(app: &AppHandle) -> Result<Value, String> {
             "name": project.get("name"),
             "groupId": project.get("groupId"),
             "color": project.get("color"),
+            "defaultCwd": project_cwd.unwrap_or(""),
             "chats": chats,
         }));
     }

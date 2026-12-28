@@ -385,7 +385,11 @@ function agentIconMarkup(agent) {
 function findChat(ptyId) {
   return state.projects
     .flatMap((project) =>
-      (project.chats || []).map((chat) => ({ ...chat, projectName: project.name })),
+      (project.chats || []).map((chat) => ({
+        ...chat,
+        projectName: project.name,
+        projectCwd: project.defaultCwd || '',
+      })),
     )
     .find((chat) => chat.ptyId === ptyId)
 }
@@ -915,7 +919,10 @@ const FILE_EXT_RE =
 
 function activeRemoteCwd() {
   const current = findChat(selected)
-  return current?.cwd || ''
+  if (current?.cwd) return current.cwd
+  if (current?.projectCwd) return current.projectCwd
+  const worker = (state.orchestration?.workers || []).find((w) => w.ptyId === selected)
+  return worker?.cwd || ''
 }
 
 function remoteFileUrl(filePath) {

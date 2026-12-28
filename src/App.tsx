@@ -60,8 +60,8 @@ const RightSidebar = memo(RightSidebarView)
 
 const LEFT_SIDEBAR_MIN_PX = 220
 const LEFT_SIDEBAR_MAX_PX = 380
-const RIGHT_SIDEBAR_MIN_PX = 260
-const RIGHT_SIDEBAR_MAX_PX = 420
+const RIGHT_SIDEBAR_MIN_PX = 300
+const RIGHT_SIDEBAR_MAX_PX = 440
 const WORKSPACE_MIN_PX = 240
 
 function LoadingScreen({ reducedMotion = false }: { reducedMotion?: boolean }) {

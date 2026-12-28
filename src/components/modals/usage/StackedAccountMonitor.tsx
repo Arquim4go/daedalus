@@ -463,79 +463,45 @@ export function StackedAccountMonitor({
                 : undefined,
               background: isSelected ? 'rgba(255, 255, 255, 0.05)' : 'rgba(255, 255, 255, 0.02)',
               cursor: 'pointer',
+              minWidth: 0,
+              overflow: 'hidden',
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0, flex: 1 }}>
-                <ProviderBadgeIcon provider={item.provider} />
-                <div style={{ minWidth: 0, flex: 1 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: 11, fontWeight: 700, color: accent }}>
-                      {item.agentLabel}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, minWidth: 0 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flex: 1 }}>
+                  <ProviderBadgeIcon provider={item.provider} />
+                  <span
+                    style={{
+                      fontSize: 11,
+                      fontWeight: 700,
+                      color: accent,
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                    }}
+                  >
+                    {item.agentLabel}
+                  </span>
+                  {isExpired ? (
+                    <span
+                      style={{
+                        fontSize: 10,
+                        fontWeight: 600,
+                        color: '#f87171',
+                        whiteSpace: 'nowrap',
+                        flexShrink: 0,
+                      }}
+                    >
+                      · {t('prefs.accountVaultStatusExpired')}
                     </span>
-                    <span style={{ fontSize: 11, color: 'var(--fg-faint)' }}>·</span>
-                    {isRenaming ? (
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                        <input
-                          type="text"
-                          value={renameDraft}
-                          autoFocus
-                          onChange={(e) => setRenameDraft(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                              updateCustom(item.key, { name: renameDraft.trim() || undefined })
-                              setRenamingKey(null)
-                            } else if (e.key === 'Escape') {
-                              setRenamingKey(null)
-                            }
-                          }}
-                          style={{
-                            padding: '2px 6px',
-                            borderRadius: 5,
-                            border: '1px solid var(--border-strong)',
-                            background: 'var(--bg)',
-                            color: 'var(--fg)',
-                            fontSize: 12,
-                            width: 180,
-                          }}
-                        />
-                        <button
-                          type="button"
-                          onClick={() => {
-                            updateCustom(item.key, { name: renameDraft.trim() || undefined })
-                            setRenamingKey(null)
-                          }}
-                          style={{ border: 'none', background: 'transparent', color: '#4ade80', cursor: 'pointer' }}
-                        >
-                          <Check size={13} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setRenamingKey(null)}
-                          style={{ border: 'none', background: 'transparent', color: 'var(--fg-muted)', cursor: 'pointer' }}
-                        >
-                          <X size={13} />
-                        </button>
-                      </span>
-                    ) : (
-                      <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--fg)' }}>
-                        {displayName}
-                      </span>
-                    )}
-                    {isExpired ? (
-                      <span style={{ fontSize: 10, fontWeight: 600, color: '#f87171' }}>
-                        · {t('prefs.accountVaultStatusExpired')}
-                      </span>
-                    ) : null}
-                  </div>
-                  <div style={{ fontSize: 10.5, color: 'var(--fg-faint)' }}>{item.subLabel}</div>
+                  ) : null}
                 </div>
-              </div>
 
-              <div
-                style={{ display: 'flex', alignItems: 'center', gap: 4 }}
-                onClick={(e) => e.stopPropagation()}
-              >
+                <div
+                  style={{ display: 'flex', alignItems: 'center', gap: 2, flexShrink: 0 }}
+                  onClick={(e) => e.stopPropagation()}
+                >
                 {canReconnect ? (
                   <button
                     type="button"
@@ -650,6 +616,88 @@ export function StackedAccountMonitor({
                 >
                   <ArrowDown size={12} />
                 </button>
+                </div>
+              </div>
+
+              <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                {isRenaming ? (
+                  <span
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 4, minWidth: 0 }}
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <input
+                      type="text"
+                      value={renameDraft}
+                      autoFocus
+                      onChange={(e) => setRenameDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          updateCustom(item.key, { name: renameDraft.trim() || undefined })
+                          setRenamingKey(null)
+                        } else if (e.key === 'Escape') {
+                          setRenamingKey(null)
+                        }
+                      }}
+                      style={{
+                        padding: '2px 6px',
+                        borderRadius: 5,
+                        border: '1px solid var(--border-strong)',
+                        background: 'var(--bg)',
+                        color: 'var(--fg)',
+                        fontSize: 12,
+                        minWidth: 0,
+                        flex: 1,
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        updateCustom(item.key, { name: renameDraft.trim() || undefined })
+                        setRenamingKey(null)
+                      }}
+                      style={{ border: 'none', background: 'transparent', color: '#4ade80', cursor: 'pointer' }}
+                    >
+                      <Check size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRenamingKey(null)}
+                      style={{ border: 'none', background: 'transparent', color: 'var(--fg-muted)', cursor: 'pointer' }}
+                    >
+                      <X size={13} />
+                    </button>
+                  </span>
+                ) : (
+                  <div
+                    title={displayName}
+                    style={{
+                      fontSize: 12.5,
+                      fontWeight: 600,
+                      color: 'var(--fg)',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                      minWidth: 0,
+                    }}
+                  >
+                    {displayName}
+                  </div>
+                )}
+                {item.subLabel ? (
+                  <div
+                    title={item.subLabel}
+                    style={{
+                      fontSize: 10.5,
+                      color: 'var(--fg-faint)',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                      minWidth: 0,
+                    }}
+                  >
+                    {item.subLabel}
+                  </div>
+                ) : null}
               </div>
             </div>
 
