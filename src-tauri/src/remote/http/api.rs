@@ -47,11 +47,89 @@ pub(super) fn resolve_remote_file_path(
             return found;
         }
     }
+    // Fallback for bare filenames or partial relative paths (e.g. `classes.png` or `roupas/classes.png`)
+    // mentioned in chat without the full project-relative prefix.
+    if let Some(found) = search_file_under_bases(&rel_candidate, cwd, shared_roots) {
+        return found;
+    }
     if !cwd.trim().is_empty() {
         std::path::PathBuf::from(cwd.trim()).join(&candidate)
     } else {
         candidate
     }
+}
+
+fn should_skip_search_dir(name: &str) -> bool {
+    matches!(
+        name,
+        ".git" | "node_modules" | "target" | "dist" | ".next" | ".daedalus" | "__pycache__"
+    )
+}
+
+fn search_file_under_bases(
+    rel_candidate: &std::path::Path,
+    cwd: &str,
+    shared_roots: &[String],
+) -> Option<std::path::PathBuf> {
+    let mut bases: Vec<std::path::PathBuf> = Vec::new();
+    if !cwd.trim().is_empty() {
+        bases.push(std::path::PathBuf::from(cwd.trim()));
+    }
+    for root in shared_roots {
+        let p = std::path::PathBuf::from(root);
+        if !bases.iter().any(|b| b == &p) {
+            bases.push(p);
+        }
+    }
+    let rel_str = rel_candidate.to_string_lossy().replace('\\', "/");
+    let rel_lower = rel_str.to_ascii_lowercase();
+    let is_single_component = !rel_str.contains('/');
+
+    for base in bases {
+        if !base.is_dir() {
+            continue;
+        }
+        let mut queue = std::collections::VecDeque::new();
+        queue.push_back((base, 0usize));
+        let mut visited = 0usize;
+        while let Some((dir, depth)) = queue.pop_front() {
+            if depth > 6 || visited > 4000 {
+                continue;
+            }
+            let Ok(entries) = std::fs::read_dir(&dir) else {
+                continue;
+            };
+            for entry in entries.flatten() {
+                visited += 1;
+                if visited > 4000 {
+                    break;
+                }
+                let path = entry.path();
+                let Ok(ft) = entry.file_type() else {
+                    continue;
+                };
+                if ft.is_dir() {
+                    let name = entry.file_name();
+                    let name_str = name.to_string_lossy();
+                    if !should_skip_search_dir(&name_str) {
+                        queue.push_back((path, depth + 1));
+                    }
+                } else if ft.is_file() {
+                    if is_single_component {
+                        if entry.file_name().to_string_lossy().eq_ignore_ascii_case(&rel_str) {
+                            return Some(path);
+                        }
+                    } else {
+                        let norm = path.to_string_lossy().replace('\\', "/").to_ascii_lowercase();
+                        if norm.ends_with(&format!("/{rel_lower}")) {
+                            return Some(path);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    None
 }
 
 pub(super) fn handle_api(

@@ -1172,6 +1172,13 @@ function openRemoteImageModal(url, rawPath) {
 }
 
 function bindMessageActions(messages) {
+  document.querySelectorAll('.msg-image').forEach((img) => {
+    img.addEventListener('error', () => {
+      const link = img.closest('.msg-image-link')
+      if (link) link.style.display = 'none'
+      else img.style.display = 'none'
+    })
+  })
   document.querySelectorAll('.msg-image-link').forEach((link) => {
     link.addEventListener('click', (event) => {
       event.preventDefault()

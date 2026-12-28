@@ -142,7 +142,31 @@ fn scan_claude_file(path: &Path, config_dir: Option<&str>) -> Option<ExternalCha
     })
 }
 
-fn scan_codex_file(path: &Path, config_dir: Option<&str>) -> Option<ExternalChatSession> {
+fn load_codex_index_titles(codex_dir: &Path) -> std::collections::HashMap<String, String> {
+    let mut map = std::collections::HashMap::new();
+    let index_path = codex_dir.join("session_index.jsonl");
+    let Ok(raw) = fs::read_to_string(index_path) else {
+        return map;
+    };
+    for line in raw.lines() {
+        let Ok(val) = serde_json::from_str::<Value>(line) else {
+            continue;
+        };
+        if let (Some(id), Some(name)) = (
+            val.get("id").and_then(Value::as_str),
+            val.get("thread_name").and_then(Value::as_str).and_then(clean_prompt_text),
+        ) {
+            map.insert(id.to_string(), name);
+        }
+    }
+    map
+}
+
+fn scan_codex_file(
+    path: &Path,
+    config_dir: Option<&str>,
+    index_titles: &std::collections::HashMap<String, String>,
+) -> Option<ExternalChatSession> {
     let file = fs::File::open(path).ok()?;
     let mut reader = BufReader::new(file);
     let mut line = String::new();
@@ -202,7 +226,14 @@ fn scan_codex_file(path: &Path, config_dir: Option<&str>) -> Option<ExternalChat
 
     let session_id = session_id?;
     let cwd = cwd?;
-    let title = first_prompt?;
+    let title = index_titles
+        .get(&session_id)
+        .cloned()
+        .or(first_prompt)
+        .unwrap_or_else(|| {
+            let short: String = session_id.chars().take(8).collect();
+            format!("Codex ({short})")
+        });
     let modified_at_ms = fs::metadata(path)
         .ok()
         .map(|m| file_modified_ms(&m) as u64)
@@ -247,6 +278,7 @@ fn discover_all_external_sessions() -> Vec<ExternalChatSession> {
     let mut seen: HashSet<(String, String)> = HashSet::new();
 
     // 1. Claude (~/.claude and ~/.claude-*)
+    let mut claude_results = Vec::new();
     for (dir, config_dir) in collect_provider_dirs(".claude") {
         let projects_dir = dir.join("projects");
         let Ok(project_dirs) = fs::read_dir(&projects_dir) else {
@@ -267,33 +299,40 @@ fn discover_all_external_sessions() -> Vec<ExternalChatSession> {
                 if let Some(item) = scan_claude_file(&path, config_dir.as_deref()) {
                     let key = (item.agent.clone(), item.session_id.clone());
                     if seen.insert(key) {
-                        results.push(item);
+                        claude_results.push(item);
                     }
                 }
             }
         }
     }
+    claude_results.sort_by(|a, b| b.modified_at_ms.cmp(&a.modified_at_ms));
+    claude_results.truncate(MAX_EXTERNAL_SESSIONS);
 
-    // 2. Codex (~/.codex and ~/.codex-*)
+    // 2. Codex (~/.codex and ~/.codex-*) — kept in its own bucket so high Claude volume never evicts Codex chats.
+    let mut codex_results = Vec::new();
     for (dir, config_dir) in collect_provider_dirs(".codex") {
         let sessions_dir = dir.join("sessions");
         if !sessions_dir.is_dir() {
             continue;
         }
+        let index_titles = load_codex_index_titles(&dir);
         let mut files = Vec::new();
         collect_jsonl_files(&sessions_dir, &mut files);
         for path in files {
-            if let Some(item) = scan_codex_file(&path, config_dir.as_deref()) {
+            if let Some(item) = scan_codex_file(&path, config_dir.as_deref(), &index_titles) {
                 let key = (item.agent.clone(), item.session_id.clone());
                 if seen.insert(key) {
-                    results.push(item);
+                    codex_results.push(item);
                 }
             }
         }
     }
+    codex_results.sort_by(|a, b| b.modified_at_ms.cmp(&a.modified_at_ms));
+    codex_results.truncate(MAX_EXTERNAL_SESSIONS);
 
+    results.extend(claude_results);
+    results.extend(codex_results);
     results.sort_by(|a, b| b.modified_at_ms.cmp(&a.modified_at_ms));
-    results.truncate(MAX_EXTERNAL_SESSIONS);
     results
 }
 

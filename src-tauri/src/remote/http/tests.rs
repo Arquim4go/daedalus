@@ -76,9 +76,12 @@ fn resolves_relative_and_shared_root_remote_files() {
     let resolved_from_root = super::api::resolve_remote_file_path(
         "/Duskbound/capturas/aprovacao/classes.png",
         "",
-        &[cwd_str],
+        &[cwd_str.clone()],
     );
     assert_eq!(resolved_from_root, img_path);
+
+    let resolved_bare = super::api::resolve_remote_file_path("classes.png", &cwd_str, &[]);
+    assert_eq!(resolved_bare, img_path);
 
     let _ = std::fs::remove_dir_all(&temp);
 }
