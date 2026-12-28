@@ -12,8 +12,10 @@ use super::{
 };
 
 #[tauri::command(async)]
-pub fn remote_control_info() -> RemoteInfo {
-    hub().info()
+pub fn remote_control_info(app: AppHandle) -> RemoteInfo {
+    let remote = hub();
+    remote.init_storage_from_app(&app);
+    remote.info()
 }
 
 #[tauri::command(async)]
@@ -39,8 +41,9 @@ pub fn remote_control_close_pairing() -> RemoteInfo {
 }
 
 #[tauri::command]
-pub fn remote_control_revoke() -> RemoteInfo {
+pub fn remote_control_revoke(app: AppHandle) -> RemoteInfo {
     let remote = hub();
+    remote.init_storage_from_app(&app);
     remote.revoke_all();
     remote.close_pairing_window();
     remote.info()
@@ -120,8 +123,9 @@ pub fn remote_control_set_reach_mode(
 }
 
 #[tauri::command]
-pub fn remote_control_revoke_device(device_id: usize) -> RemoteInfo {
+pub fn remote_control_revoke_device(app: AppHandle, device_id: usize) -> RemoteInfo {
     let remote = hub();
+    remote.init_storage_from_app(&app);
     remote.revoke_device(device_id);
     remote.info()
 }

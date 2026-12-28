@@ -514,6 +514,10 @@ export const en = {
     'Daedalus was unable to open the listener — check the selected reach mode and try again.',
   'remote.startupNote':
     'Remote control never starts on its own. Daedalus only opens the LAN listener while this setting is on.',
+  'remote.autoStart': 'Start with Daedalus',
+  'remote.autoStartHint': 'Automatically turn on remote control whenever Daedalus launches.',
+  'remote.autoStartOn': 'On',
+  'remote.autoStartOff': 'Off',
   'remote.reachTitle': 'Reach',
   'remote.reachDesc': 'Choose which network paired devices can reach this listener from.',
   'remote.reachLan': 'Local network',

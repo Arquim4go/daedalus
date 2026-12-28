@@ -87,6 +87,29 @@ pub(crate) fn start_tunnel(port: u16, hub: Arc<RemoteHub>, generation: u64) -> R
     Ok(())
 }
 
+fn wait_for_tunnel_dns(url: &str, hub: &RemoteHub, generation: u64) {
+    use std::net::ToSocketAddrs;
+    use std::time::Duration;
+
+    let Some(host) = url
+        .strip_prefix("https://")
+        .or_else(|| url.strip_prefix("http://"))
+        .map(|s| s.split('/').next().unwrap_or(s))
+        .filter(|h| !h.is_empty())
+    else {
+        return;
+    };
+    for _ in 0..20 {
+        if !hub.is_active(generation) {
+            return;
+        }
+        if (host, 443).to_socket_addrs().is_ok_and(|mut it| it.next().is_some()) {
+            return;
+        }
+        thread::sleep(Duration::from_millis(500));
+    }
+}
+
 fn read_tunnel_stream<R: std::io::Read>(reader: R, hub: Arc<RemoteHub>, generation: u64) {
     let buf = BufReader::new(reader);
     for line in buf.lines().map_while(Result::ok) {
@@ -94,8 +117,12 @@ fn read_tunnel_stream<R: std::io::Read>(reader: R, hub: Arc<RemoteHub>, generati
             break;
         }
         if let Some(url) = extract_trycloudflare_url(&line) {
-            eprintln!("[remote] Cloudflare Tunnel active at {url}");
-            hub.set_tunnel_url(generation, url);
+            eprintln!("[remote] Cloudflare Tunnel URL detected: {url}, waiting for DNS...");
+            wait_for_tunnel_dns(&url, &hub, generation);
+            if hub.is_active(generation) {
+                eprintln!("[remote] Cloudflare Tunnel active at {url}");
+                hub.set_tunnel_url(generation, url);
+            }
         }
     }
 }

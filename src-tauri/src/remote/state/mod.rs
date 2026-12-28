@@ -1,14 +1,16 @@
 //! Pairing, session, and rate-limit state for LAN remote control.
 
 use qrcode::{render::svg, QrCode};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::net::IpAddr;
+use std::path::PathBuf;
 use std::process::Child;
 use std::sync::atomic::{AtomicBool, AtomicU16, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{mpsc, LockResult, Mutex, MutexGuard};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use tauri::{AppHandle, Manager};
 
 use super::util::{local_ip, peer_ip, tailscale_ip, tokens_equal};
 use super::{
@@ -62,6 +64,16 @@ pub struct TunnelStatus {
     pub url: Option<String>,
 }
 
+#[derive(Clone, Serialize, Deserialize)]
+struct PersistedSession {
+    id: usize,
+    token: String,
+    name: String,
+    address: String,
+    connected_at_unix: u64,
+    expires_at_unix: u64,
+}
+
 struct RemoteSession {
     id: usize,
     token: String,
@@ -112,6 +124,7 @@ pub struct RemoteHub {
     message_rate: Mutex<HashMap<usize, MessageRate>>,
     qr_cache: Mutex<Option<(String, String)>>,
     last_active_unix: AtomicU64,
+    sessions_file: Mutex<Option<PathBuf>>,
 }
 
 impl RemoteHub {
@@ -141,6 +154,106 @@ impl RemoteHub {
             message_rate: Mutex::new(HashMap::new()),
             qr_cache: Mutex::new(None),
             last_active_unix: AtomicU64::new(unix_now()),
+            sessions_file: Mutex::new(None),
+        }
+    }
+
+    pub(crate) fn init_storage_from_app(&self, app: &AppHandle) {
+        let Ok(dir) = app.path().app_local_data_dir() else {
+            return;
+        };
+        let path = dir.join("remote-sessions.json");
+        let should_load = {
+            let Ok(mut slot) = self.sessions_file.lock() else {
+                return;
+            };
+            if slot.is_some() {
+                false
+            } else {
+                *slot = Some(path);
+                true
+            }
+        };
+        if should_load {
+            self.reload_persisted_sessions();
+        }
+    }
+
+    pub(crate) fn reload_persisted_sessions(&self) {
+        let Some(path) = self.sessions_file.lock().ok().and_then(|s| s.clone()) else {
+            return;
+        };
+        let Ok(raw) = std::fs::read_to_string(&path) else {
+            return;
+        };
+        let Ok(saved) = serde_json::from_str::<Vec<PersistedSession>>(&raw) else {
+            return;
+        };
+        let now_unix = unix_now();
+        let now_instant = Instant::now();
+        let Ok(mut sessions) = self.sessions.lock() else {
+            return;
+        };
+        let mut max_id = 0usize;
+        for entry in saved {
+            if entry.expires_at_unix <= now_unix || entry.token.is_empty() {
+                continue;
+            }
+            max_id = max_id.max(entry.id);
+            if sessions.iter().any(|s| tokens_equal(&s.token, &entry.token)) {
+                continue;
+            }
+            let remaining = entry.expires_at_unix - now_unix;
+            sessions.push(RemoteSession {
+                id: entry.id,
+                token: entry.token,
+                name: entry.name,
+                address: entry.address,
+                connected_at: UNIX_EPOCH + Duration::from_secs(entry.connected_at_unix),
+                expires_at: now_instant + Duration::from_secs(remaining),
+                expires_at_unix: entry.expires_at_unix,
+                subscription: None,
+                sender: None,
+            });
+        }
+        if max_id > 0 {
+            self.next_session_id.fetch_max(max_id + 1, Ordering::SeqCst);
+        }
+    }
+
+    pub(crate) fn persist_sessions(&self) {
+        let Some(path) = self.sessions_file.lock().ok().and_then(|s| s.clone()) else {
+            return;
+        };
+        let now_unix = unix_now();
+        let snapshot: Vec<PersistedSession> = self
+            .sessions
+            .lock()
+            .ok()
+            .map(|sessions| {
+                sessions
+                    .iter()
+                    .filter(|s| s.expires_at_unix > now_unix)
+                    .map(|s| PersistedSession {
+                        id: s.id,
+                        token: s.token.clone(),
+                        name: s.name.clone(),
+                        address: s.address.clone(),
+                        connected_at_unix: s
+                            .connected_at
+                            .duration_since(UNIX_EPOCH)
+                            .unwrap_or_default()
+                            .as_secs(),
+                        expires_at_unix: s.expires_at_unix,
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        if let Some(parent) = path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        if let Ok(json) = serde_json::to_string_pretty(&snapshot) {
+            let _ = std::fs::write(path, json);
         }
     }
 
@@ -184,7 +297,9 @@ impl RemoteHub {
         self.generation.fetch_add(1, Ordering::SeqCst);
         self.http_port.store(0, Ordering::SeqCst);
         self.ws_port.store(0, Ordering::SeqCst);
-        self.revoke_all();
+        if let Ok(mut sessions) = self.sessions.lock() {
+            sessions.clear();
+        }
         self.close_pairing_window();
         self.stop_tunnel();
     }
@@ -208,7 +323,9 @@ impl RemoteHub {
         let was_running = self.running.swap(false, Ordering::SeqCst);
         self.http_port.store(0, Ordering::SeqCst);
         self.ws_port.store(0, Ordering::SeqCst);
-        self.revoke_all();
+        if let Ok(mut sessions) = self.sessions.lock() {
+            sessions.clear();
+        }
         self.close_pairing_window();
         self.stop_tunnel();
         was_running

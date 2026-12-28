@@ -135,6 +135,8 @@ fn start_locked<F>(
 where
     F: Fn() -> bool,
 {
+    hub.init_storage_from_app(&app);
+    hub.reload_persisted_sessions();
     hub.refresh_host();
     let host = hub.host();
     if host.is_empty() {

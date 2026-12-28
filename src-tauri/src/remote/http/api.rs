@@ -1,5 +1,59 @@
 use super::*;
 
+pub(super) fn resolve_remote_file_path(
+    raw_path: &str,
+    cwd: &str,
+    shared_roots: &[String],
+) -> std::path::PathBuf {
+    let cleaned = raw_path
+        .trim()
+        .strip_prefix("file:///")
+        .or_else(|| raw_path.trim().strip_prefix("file://"))
+        .unwrap_or(raw_path.trim());
+    let cleaned = cleaned.split('#').next().unwrap_or(cleaned);
+    let candidate = std::path::PathBuf::from(cleaned);
+    let rel_candidate = std::path::PathBuf::from(cleaned.trim_start_matches(['/', '\\']));
+    let probe_base = |base: &std::path::Path, max_ancestors: usize| -> Option<std::path::PathBuf> {
+        for cand in [&candidate, &rel_candidate] {
+            let direct = base.join(cand);
+            if direct.is_file() {
+                return Some(direct);
+            }
+            let mut ancestor = base.parent();
+            for _ in 0..max_ancestors {
+                let Some(dir) = ancestor else { break };
+                let probe = dir.join(cand);
+                if probe.is_file() {
+                    return Some(probe);
+                }
+                ancestor = dir.parent();
+            }
+        }
+        None
+    };
+
+    if candidate.is_absolute() {
+        return candidate;
+    }
+    if !cwd.trim().is_empty() {
+        let base = std::path::PathBuf::from(cwd.trim());
+        if let Some(found) = probe_base(&base, 3) {
+            return found;
+        }
+    }
+    for root in shared_roots {
+        let root_path = std::path::PathBuf::from(root);
+        if let Some(found) = probe_base(&root_path, 2) {
+            return found;
+        }
+    }
+    if !cwd.trim().is_empty() {
+        std::path::PathBuf::from(cwd.trim()).join(&candidate)
+    } else {
+        candidate
+    }
+}
+
 pub(super) fn handle_api(
     stream: &mut TcpStream,
     app: &AppHandle,
@@ -174,65 +228,9 @@ pub(super) fn handle_api(
     if path == "/api/file" && method == "GET" {
         let raw_path = query_value(target, "path").ok_or_else(|| "Missing path".to_string())?;
         let cwd = query_value(target, "cwd").unwrap_or_default();
-        let cleaned = raw_path
-            .trim()
-            .strip_prefix("file:///")
-            .or_else(|| raw_path.trim().strip_prefix("file://"))
-            .unwrap_or(raw_path.trim());
-        let cleaned = cleaned.split('#').next().unwrap_or(cleaned);
-        let candidate = std::path::PathBuf::from(cleaned);
-        let resolved = if candidate.is_absolute() {
-            candidate.clone()
-        } else if !cwd.trim().is_empty() {
-            let base = std::path::PathBuf::from(cwd.trim());
-            let direct = base.join(&candidate);
-            if direct.is_file() {
-                direct
-            } else {
-                let mut found = None;
-                let mut ancestor = base.parent();
-                for _ in 0..3 {
-                    let Some(dir) = ancestor else { break };
-                    let probe = dir.join(&candidate);
-                    if probe.is_file() {
-                        found = Some(probe);
-                        break;
-                    }
-                    ancestor = dir.parent();
-                }
-                found.unwrap_or(direct)
-            }
-        } else {
-            candidate.clone()
-        };
-        let resolved = if resolved.is_file() || candidate.is_absolute() {
-            resolved
-        } else {
-            let doc = super::super::appearance::projects_document(app);
-            let mut found = None;
-            for root in super::super::workspace::shared_project_roots(&doc) {
-                let root_path = std::path::PathBuf::from(&root);
-                let direct = root_path.join(&candidate);
-                if direct.is_file() {
-                    found = Some(direct);
-                    break;
-                }
-                let mut ancestor = root_path.parent();
-                for _ in 0..2 {
-                    let Some(dir) = ancestor else { break };
-                    let probe = dir.join(&candidate);
-                    if probe.is_file() {
-                        found = Some(probe);
-                        break;
-                    }
-                    ancestor = dir.parent();
-                }
-                if found.is_some() {
-                    break;
-                }
-            }
-            found.unwrap_or(resolved)
-        };
+        let doc = super::super::appearance::projects_document(app);
+        let shared_roots = super::super::workspace::shared_project_roots(&doc);
+        let resolved = resolve_remote_file_path(&raw_path, &cwd, &shared_roots);
         let lower = resolved.to_string_lossy().to_lowercase();
         let blocked = [
             ".credentials.json",

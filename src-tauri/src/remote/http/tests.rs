@@ -53,3 +53,32 @@ fn interactive_answers_become_terminal_navigation() {
         .expect("custom answer");
     assert!(custom.ends_with("\x1b[B\x1b[B\rA custom scope\r"));
 }
+
+#[test]
+fn resolves_relative_and_shared_root_remote_files() {
+    let temp = std::env::temp_dir().join(format!(
+        "daedalus-remote-file-test-{}",
+        std::process::id()
+    ));
+    let img_dir = temp.join("Duskbound").join("capturas").join("aprovacao");
+    std::fs::create_dir_all(&img_dir).expect("create temp dirs");
+    let img_path = img_dir.join("classes.png");
+    std::fs::write(&img_path, b"\x89PNG\r\n\x1a\n").expect("write png");
+
+    let cwd_str = temp.to_string_lossy().into_owned();
+    let resolved_from_cwd = super::api::resolve_remote_file_path(
+        "Duskbound/capturas/aprovacao/classes.png",
+        &cwd_str,
+        &[],
+    );
+    assert_eq!(resolved_from_cwd, img_path);
+
+    let resolved_from_root = super::api::resolve_remote_file_path(
+        "/Duskbound/capturas/aprovacao/classes.png",
+        "",
+        &[cwd_str],
+    );
+    assert_eq!(resolved_from_root, img_path);
+
+    let _ = std::fs::remove_dir_all(&temp);
+}

@@ -36,6 +36,7 @@ export function useRemoteControlService() {
   const syncQueue = useRef(Promise.resolve())
   const hydrated = useProjectsStore((store) => store.hydrated)
   const enabled = useProjectsStore((store) => store.preferences.remoteEnabled)
+  const autoStart = Boolean(useProjectsStore((store) => store.preferences.remoteAutoStart))
   const maxDevices = useProjectsStore((store) => store.preferences.remoteMaxDevices)
   const expiry = useProjectsStore((store) => store.preferences.remoteSessionExpirySecs)
   const readOnly = useProjectsStore((store) => store.preferences.remoteReadOnly)
@@ -52,12 +53,17 @@ export function useRemoteControlService() {
     const sequence = ++syncSequence.current
     const requestId = nextRemoteControlRequestId()
 
-    // Remote Control is intentionally session-scoped. A saved preference must
-    // not silently reopen a network listener after the app is restarted.
+    // Remote Control is session-scoped unless the user explicitly opted into
+    // auto-starting it on launch (`remoteAutoStart`).
     let wanted = enabled
     if (!startupSyncedRef.current) {
       startupSyncedRef.current = true
-      if (enabled) {
+      if (autoStart) {
+        if (!enabled) {
+          useProjectsStore.getState().setPreferences({ remoteEnabled: true })
+        }
+        wanted = true
+      } else if (enabled) {
         useProjectsStore.getState().setPreferences({ remoteEnabled: false })
         wanted = false
       }

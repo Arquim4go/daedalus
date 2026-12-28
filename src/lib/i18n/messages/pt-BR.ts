@@ -527,6 +527,10 @@ export const ptBR: Record<MessageKey, string> = {
     'O Daedalus não conseguiu abrir o listener — confira o reach mode selecionado e tente de novo.',
   'remote.startupNote':
     'O controle remoto nunca liga sozinho. O Daedalus só abre o listener LAN enquanto esta opção estiver ativa.',
+  'remote.autoStart': 'Ligar ao iniciar o Daedalus',
+  'remote.autoStartHint': 'Ativa o controle remoto automaticamente sempre que o Daedalus abrir.',
+  'remote.autoStartOn': 'Ligado',
+  'remote.autoStartOff': 'Desligado',
   'remote.reachTitle': 'Alcance',
   'remote.reachDesc': 'Escolha de qual rede os dispositivos pareados podem alcançar este listener.',
   'remote.reachLan': 'Rede local',

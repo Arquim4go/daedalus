@@ -200,6 +200,25 @@ export function RemoteControlSettingsFields({
                 ]}
               />
             </label>
+            <label className={styles.settingRow}>
+              <span className={styles.settingCopy}>
+                <span className={styles.settingLabel}>{t('remote.autoStart')}</span>
+                <span className={styles.settingCaption}>{t('remote.autoStartHint')}</span>
+              </span>
+              <Dropdown
+                rootClassName={styles.select}
+                value={preferences.remoteAutoStart ? 'on' : 'off'}
+                onChange={(rawValue) =>
+                  setPreferences({ remoteAutoStart: rawValue === 'on' })
+                }
+                disabled={busy}
+                ariaLabel={t('remote.autoStart')}
+                options={[
+                  { value: 'off', label: t('remote.autoStartOff') },
+                  { value: 'on', label: t('remote.autoStartOn') },
+                ]}
+              />
+            </label>
           </div>
 
           <p className={styles.securityNote}>

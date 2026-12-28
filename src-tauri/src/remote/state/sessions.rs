@@ -48,6 +48,7 @@ impl RemoteHub {
             sender: None,
         });
         drop(sessions);
+        self.persist_sessions();
         self.close_pairing_window();
         self.touch_activity();
         Ok((id, token))
@@ -160,6 +161,7 @@ impl RemoteHub {
                 session.name = name;
             }
         }
+        self.persist_sessions();
     }
 
     pub(crate) fn publish<F>(&self, pty_id: &str, payload: F)
@@ -199,12 +201,14 @@ impl RemoteHub {
         if let Ok(mut sessions) = self.sessions.lock() {
             sessions.clear();
         }
+        self.persist_sessions();
     }
 
     pub(crate) fn revoke_device(&self, id: usize) {
         if let Ok(mut sessions) = self.sessions.lock() {
             sessions.retain(|session| session.id != id);
         }
+        self.persist_sessions();
     }
 
     pub(crate) fn auth_blocked(&self, address: &str) -> bool {

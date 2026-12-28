@@ -240,6 +240,8 @@ export type Preferences = {
   topbarShowRouter9: boolean
   /** Starts the LAN remote listener on launch. Off until the user opts in. */
   remoteEnabled: boolean
+  /** Automatically turn on remote control whenever Daedalus launches. Default false. */
+  remoteAutoStart?: boolean
   /** Maximum number of authenticated LAN remote devices. Default 1. */
   remoteMaxDevices: number
   /** Remote session lifetime in seconds. Default 1 hour. */
@@ -452,6 +454,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   topbarShowMemory: true,
   topbarShowRouter9: false,
   remoteEnabled: false,
+  remoteAutoStart: false,
   remoteMaxDevices: 1,
   remoteSessionExpirySecs: 3600,
   remoteReadOnly: true,
