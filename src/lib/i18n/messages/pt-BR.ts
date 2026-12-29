@@ -2134,6 +2134,14 @@ export const ptBR: Record<MessageKey, string> = {
   'term.workersOnScreenDesc': 'Abre cada worker como um painel ao vivo ao lado do planner.',
   'term.createMore': 'Criar mais',
   'term.createOrchestration': 'Criar orquestração',
+  'term.orchestratorToggle': 'Orquestrador',
+  'term.orchestratorToggleChatDesc':
+    'Define este chat como orquestrador para delegar e coordenar outros agentes.',
+  'term.orchestratorToggleTerminalDesc':
+    'Define este terminal como orquestrador para delegar e coordenar outros agentes.',
+  'term.openOrchestratorChat': 'Abrir chat orquestrador',
+  'term.openOrchestratorAgent': 'Abrir {agent} (Orquestrador)',
+  'term.orchestratorBadge': 'Orquestrador',
   'term.wslBadgeLabel': 'Rodando dentro do WSL · {distro}',
   'term.wslPick': 'WSL',
   'term.wslPickTitle': 'Abrir uma pasta dentro de uma distro WSL',

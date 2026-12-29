@@ -63,6 +63,7 @@ export function makeDefaultTerminal(args: {
     runtimeProfile?: AgentRuntimeProfile
     useRouter9?: boolean
     claudeConfigDir?: string
+    isOrchestrator?: boolean
     ptyId?: string
   }
   worktreeAgentId?: string
@@ -99,6 +100,7 @@ export function makeDefaultTerminal(args: {
         runtimeProfile: args.firstTab.runtimeProfile,
         useRouter9: args.firstTab.useRouter9,
         claudeConfigDir: args.firstTab.claudeConfigDir,
+        isOrchestrator: args.firstTab.isOrchestrator,
       },
     ],
   }

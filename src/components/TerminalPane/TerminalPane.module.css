@@ -253,6 +253,20 @@
   text-overflow: ellipsis;
 }
 
+.orchestratorBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--status-working, #34d399) 42%, var(--border));
+  background: color-mix(in srgb, var(--status-working, #34d399) 12%, transparent);
+  color: var(--status-working, #34d399);
+  font: 600 10px/1.3 var(--font-sans);
+  white-space: nowrap;
+}
+
 .nameInput {
   font: 500 12px var(--font-sans);
   color: var(--fg);

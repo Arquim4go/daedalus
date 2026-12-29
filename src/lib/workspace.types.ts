@@ -35,6 +35,8 @@ export type SubTab = {
   useRouter9?: boolean
   /** Isolated config directory for multi-account agents (e.g. CLAUDE_CONFIG_DIR). */
   claudeConfigDir?: string
+  /** Explicitly defines whether this terminal session runs as an orchestrator. */
+  isOrchestrator?: boolean
 }
 
 export type AgentHandoffBootstrap = {
@@ -381,5 +383,7 @@ export type TerminalCreationPreset = {
     runAsAdmin?: boolean
     runtimeProfile?: AgentRuntimeProfile
     useRouter9?: boolean
+    claudeConfigDir?: string
+    isOrchestrator?: boolean
   }
 }

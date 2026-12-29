@@ -252,7 +252,7 @@ export type Preferences = {
   remoteAllowShellInput: boolean
   /** Binds the remote listener to the machine's Tailscale address instead of the LAN. Default false. */
   remoteUseTailscale: boolean
-  /** Reach mode for remote control: local Wi-Fi ('lan'), Tailscale ('tailscale'), or No-VPN Cloudflare Tunnel ('tunnel'). */
+  /** Reach mode for remote control: local Wi-Fi ('lan'), Tailscale ('tailscale'), or External Access via Cloudflare Tunnel ('tunnel'). */
   remoteReachMode?: 'lan' | 'tailscale' | 'tunnel'
 
   enabledFeatures: Record<FeatureId, boolean>

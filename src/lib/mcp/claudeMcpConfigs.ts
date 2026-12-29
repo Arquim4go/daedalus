@@ -28,6 +28,27 @@ export function plannerLabelFor(ptyId: string, agent?: AgentType): string {
   return agent ? agentLabel(agent) : ptyId
 }
 
+/**
+ * Resolves whether a given pty/tab should launch with Orchestrator MCP tools.
+ * Explicit per-tab `isOrchestrator` (true/false) always wins; legacy tabs without
+ * `isOrchestrator` fall back to the global `enabledFeatures.orchestrator` preference.
+ */
+export function resolvePtyOrchestrator(ptyId: string, override?: boolean): boolean {
+  if (override !== undefined) return override
+  const { projects, preferences } = useProjectsStore.getState()
+  for (const project of projects) {
+    for (const terminal of project.terminals) {
+      const tab = terminal.tabs.find(
+        (item) => (item.ptyId ?? item.id) === ptyId || item.id === ptyId,
+      )
+      if (tab) {
+        return tab.isOrchestrator ?? preferences.enabledFeatures.orchestrator
+      }
+    }
+  }
+  return preferences.enabledFeatures.orchestrator
+}
+
 /** The repository Graphify serves a terminal from, or null when the project has it off. */
 export function graphifyRepoOf(project: Project | undefined, terminalCwd?: string): string | null {
   if (!project?.graphifyEnabled) return null
@@ -55,15 +76,18 @@ export async function claudeLaunchExtras({
   ptyId,
   cwd,
   graphifyRepo,
+  orchestratorOverride,
   onAiMemoryMissing,
 }: {
   ptyId: string
   cwd?: string | null
   graphifyRepo?: string | null
+  orchestratorOverride?: boolean
   onAiMemoryMissing?: () => void
 }): Promise<ClaudeLaunchExtras> {
   const { enabledFeatures, playwrightBrowserMode, playwrightDedicatedHeadless } =
     useProjectsStore.getState().preferences
+  const wantOrchestrator = resolvePtyOrchestrator(ptyId, orchestratorOverride)
   const wslTarget = wslTargetFor(cwd, enabledFeatures.wsl)
 
   // Every lookup below is independent, so they run at once instead of one after another; each
@@ -90,7 +114,7 @@ export async function claudeLaunchExtras({
     }).catch(() => undefined)
   }
   const orchestratorConfigPath = async (): Promise<string | undefined> => {
-    if (!enabledFeatures.orchestrator) return undefined
+    if (!wantOrchestrator) return undefined
     return orchestratorMcpConfigPath(
       ptyId,
       plannerLabelFor(ptyId, 'claude'),
@@ -108,7 +132,7 @@ export async function claudeLaunchExtras({
     // conversation; with the orchestrator on, the same file carries the subagent and tool hooks.
     agentHooksSettingsPath(
       ptyId,
-      enabledFeatures.orchestrator,
+      wantOrchestrator,
       undefined,
       false,
     ).catch(() => undefined),

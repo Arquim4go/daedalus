@@ -82,45 +82,51 @@ export function RemoteControlSettingsFields({
               disabled={busy}
               ariaLabel={t('remote.reachTitle')}
               options={[
-                { value: 'lan', label: t('remote.reachLan') },
                 {
                   value: 'tunnel',
-                  label: 'Sem VPN (Cloudflare Tunnel)',
+                  label: 'Acesso Externo (Cloudflare)',
                   disabled: tunnel ? tunnel.available !== true : false,
                 },
+                { value: 'lan', label: t('remote.reachLan') },
                 {
                   value: 'tailscale',
-                  label: t('remote.reachTailscale'),
+                  label: `${t('remote.reachTailscale')} (alternativo)`,
                   disabled: tailscale?.available !== true,
                 },
               ]}
             />
           </label>
-          <p className={styles.hint}>
-            {reachMode === 'tunnel'
-              ? tunnel?.available === false
-                ? 'Instale o cloudflared (winget install Cloudflare.cloudflared) para ativar o acesso remoto sem VPN.'
+          {reachMode === 'tunnel' ? (
+            <p className={styles.hint}>
+              {tunnel?.available === false
+                ? 'Instale o cloudflared (winget install Cloudflare.cloudflared) para ativar o Acesso Externo (Cloudflare).'
                 : info?.http_url
-                  ? `Túnel ativo sem VPN: ${info.http_url}`
-                  : 'Conecta pelo 4G/5G ou outro Wi-Fi sem precisar instalar VPN no celular. Abra a URL no navegador do celular e toque em "Instalar aplicativo" para usar como app.'
-              : tailscale?.available
-                ? t('remote.reachTailscaleHint')
-                : t('remote.reachTailscaleUnavailable')}
-          </p>
-          {reachMode !== 'tunnel' && !tailscale?.available ? (
-            <div className={styles.downloadRow}>
-              <code>{t('remote.reachTailscaleDownloadUrl')}</code>
-              <button
-                type="button"
-                className={styles.copyButton}
-                onClick={() => void copyDownloadLink()}
-              >
-                {linkCopied ? <Check size={13} /> : <Copy size={13} />}
-                {linkCopied
-                  ? t('remote.reachTailscaleLinkCopied')
-                  : t('remote.reachTailscaleCopyLink')}
-              </button>
-            </div>
+                  ? `Túnel ativo: ${info.http_url}`
+                  : 'Conecta de qualquer lugar (4G/5G ou outro Wi-Fi) através do Cloudflare Tunnel.'}
+            </p>
+          ) : reachMode === 'tailscale' ? (
+            <>
+              <p className={styles.hint}>
+                {tailscale?.available
+                  ? t('remote.reachTailscaleHint')
+                  : t('remote.reachTailscaleUnavailable')}
+              </p>
+              {!tailscale?.available ? (
+                <div className={styles.downloadRow}>
+                  <code>{t('remote.reachTailscaleDownloadUrl')}</code>
+                  <button
+                    type="button"
+                    className={styles.copyButton}
+                    onClick={() => void copyDownloadLink()}
+                  >
+                    {linkCopied ? <Check size={13} /> : <Copy size={13} />}
+                    {linkCopied
+                      ? t('remote.reachTailscaleLinkCopied')
+                      : t('remote.reachTailscaleCopyLink')}
+                  </button>
+                </div>
+              ) : null}
+            </>
           ) : null}
         </div>
       ) : null}

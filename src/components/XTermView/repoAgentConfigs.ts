@@ -1,4 +1,4 @@
-import { plannerLabelFor } from '../../lib/mcp/claudeMcpConfigs'
+import { plannerLabelFor, resolvePtyOrchestrator } from '../../lib/mcp/claudeMcpConfigs'
 import {
   aiMemoryCodexConfigWrite,
   aiMemoryDetect,
@@ -63,7 +63,7 @@ export async function writeRepoAgentConfigs({
     if (isDisposed()) return false
   }
 
-  if (enabledFeatures.orchestrator && command === 'codex' && cwd) {
+  if (resolvePtyOrchestrator(ptyId) && command === 'codex' && cwd) {
     // Codex has its own native subagents (SubagentStart/Stop), just no http hook handler:
     // codexHooksConfigWrite points them at a generated forwarder instead.
     await codexHooksConfigWrite(cwd, ptyId).catch(() => undefined)

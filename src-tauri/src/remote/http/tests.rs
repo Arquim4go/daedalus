@@ -83,5 +83,19 @@ fn resolves_relative_and_shared_root_remote_files() {
     let resolved_bare = super::api::resolve_remote_file_path("classes.png", &cwd_str, &[]);
     assert_eq!(resolved_bare, img_path);
 
+    let extracted = super::api::extract_verified_images(
+        &format!(
+            "Ficou pronto: [Coroa](<{}>) e tambem `classes.png`.",
+            img_path.to_string_lossy()
+        ),
+        &cwd_str,
+        &[],
+    );
+    assert_eq!(extracted.len(), 1);
+    assert_eq!(
+        extracted[0].get("name").and_then(|v| v.as_str()),
+        Some("classes.png")
+    );
+
     let _ = std::fs::remove_dir_all(&temp);
 }

@@ -114,6 +114,7 @@ export type ChatConversation = {
   openedInTerminalAt?: number
   resumeAt?: string
   claudeConfigDir?: string
+  isOrchestrator?: boolean
   handoff?: ChatHandoff
   // daedalus_offer_chat tool id -> the chat it opened, or null once dismissed
   offers?: Record<string, string | null>

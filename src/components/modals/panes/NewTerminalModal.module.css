@@ -202,6 +202,25 @@
   color: var(--fg);
 }
 
+.orchestratorToggleActive {
+  border-color: color-mix(in srgb, var(--status-working, #34d399) 55%, var(--border-strong));
+  background: color-mix(in srgb, var(--status-working, #34d399) 8%, var(--bg-elevated));
+}
+
+.orchestratorToggleActive .permissionToggleIcon {
+  color: var(--status-working, #34d399);
+  background: color-mix(in srgb, var(--status-working, #34d399) 14%, var(--panel));
+}
+
+.orchestratorSwitchTrackOn {
+  border-color: color-mix(in srgb, var(--status-working, #34d399) 70%, var(--border-strong));
+  background: color-mix(in srgb, var(--status-working, #34d399) 24%, var(--panel-hover));
+}
+
+.orchestratorSwitchTrackOn::after {
+  background: var(--status-working, #34d399);
+}
+
 .router9Start {
   display: inline-flex;
   align-items: center;

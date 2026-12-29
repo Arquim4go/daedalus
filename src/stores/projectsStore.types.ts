@@ -182,6 +182,7 @@ export type ProjectsState = ProjectsFile & {
         runtimeProfile?: AgentRuntimeProfile
         useRouter9?: boolean
         claudeConfigDir?: string
+        isOrchestrator?: boolean
         ptyId?: string
       }
       worktreeAgentId?: string
@@ -207,6 +208,7 @@ export type ProjectsState = ProjectsFile & {
         runtimeProfile?: AgentRuntimeProfile
         useRouter9?: boolean
         claudeConfigDir?: string
+        isOrchestrator?: boolean
       }
     },
   ) => Promise<Terminal>

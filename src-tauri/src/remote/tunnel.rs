@@ -45,7 +45,7 @@ pub(crate) fn extract_trycloudflare_url(line: &str) -> Option<String> {
 
 pub(crate) fn start_tunnel(port: u16, hub: Arc<RemoteHub>, generation: u64) -> Result<(), String> {
     let exe = find_cloudflared_cli().ok_or_else(|| {
-        "cloudflared is not installed. Install Cloudflare Tunnel (winget install Cloudflare.cloudflared) to use No-VPN remote access."
+        "cloudflared is not installed. Install Cloudflare Tunnel (winget install Cloudflare.cloudflared) to use External Access (Cloudflare)."
             .to_string()
     })?;
 

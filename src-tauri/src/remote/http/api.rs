@@ -93,7 +93,7 @@ fn search_file_under_bases(
         queue.push_back((base, 0usize));
         let mut visited = 0usize;
         while let Some((dir, depth)) = queue.pop_front() {
-            if depth > 6 || visited > 4000 {
+            if depth > 8 || visited > 20000 {
                 continue;
             }
             let Ok(entries) = std::fs::read_dir(&dir) else {
@@ -101,7 +101,7 @@ fn search_file_under_bases(
             };
             for entry in entries.flatten() {
                 visited += 1;
-                if visited > 4000 {
+                if visited > 20000 {
                     break;
                 }
                 let path = entry.path();
@@ -121,7 +121,7 @@ fn search_file_under_bases(
                         }
                     } else {
                         let norm = path.to_string_lossy().replace('\\', "/").to_ascii_lowercase();
-                        if norm.ends_with(&format!("/{rel_lower}")) {
+                        if norm.ends_with(&format!("/{rel_lower}")) || norm.ends_with(&rel_lower) {
                             return Some(path);
                         }
                     }
@@ -130,6 +130,172 @@ fn search_file_under_bases(
         }
     }
     None
+}
+
+fn is_image_ext_candidate(s: &str) -> bool {
+    let base = s.split(['?', '#']).next().unwrap_or(s).trim();
+    let lower = base.to_ascii_lowercase();
+    [
+        ".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".svg", ".ico",
+    ]
+    .iter()
+    .any(|ext| lower.ends_with(ext))
+}
+
+fn is_blocked_remote_path(path: &std::path::Path) -> bool {
+    let lower = path.to_string_lossy().to_lowercase();
+    [
+        ".credentials.json",
+        ".claude.json",
+        "auth.json",
+        "\\.ssh\\",
+        "/.ssh/",
+        "id_rsa",
+        "id_ed25519",
+        "\\.env",
+        "/.env",
+    ]
+    .iter()
+    .any(|needle| lower.contains(needle))
+}
+
+pub(super) fn extract_verified_images(
+    text: &str,
+    cwd: &str,
+    shared_roots: &[String],
+) -> Vec<Value> {
+    let mut raw_candidates: Vec<String> = Vec::new();
+    let mut push_cand = |s: &str| {
+        let trimmed = s
+            .trim()
+            .trim_matches(|c: char| matches!(c, '"' | '\'' | '`' | '<' | '>' | '(' | ')'))
+            .trim_end_matches([',', '.', ';', ':']);
+        if !trimmed.is_empty()
+            && !trimmed.starts_with("http://")
+            && !trimmed.starts_with("https://")
+            && !trimmed.starts_with("data:")
+            && is_image_ext_candidate(trimmed)
+        {
+            raw_candidates.push(trimmed.to_string());
+        }
+    };
+
+    // 1. Delimited spans: `<...>`, `` `...` ``, `(...)`, `"..."`, `'...'`
+    for (open, close) in [('<', '>'), ('`', '`'), ('(', ')'), ('"', '"'), ('\'', '\'')] {
+        let mut rest = text;
+        while let Some(start) = rest.find(open) {
+            let after = &rest[start + open.len_utf8()..];
+            let Some(end) = after.find(close) else {
+                break;
+            };
+            let inner = &after[..end];
+            if !inner.contains('\n') && inner.len() <= 512 {
+                push_cand(inner);
+            }
+            rest = &after[end + close.len_utf8()..];
+        }
+    }
+
+    // 2. Whitespace-delimited tokens
+    for token in text.split_whitespace() {
+        push_cand(token);
+    }
+
+    let mut seen = std::collections::HashSet::new();
+    let mut out = Vec::new();
+    for cand in raw_candidates {
+        let resolved = resolve_remote_file_path(&cand, cwd, shared_roots);
+        if !resolved.is_file() || is_blocked_remote_path(&resolved) {
+            continue;
+        }
+        let key = resolved.to_string_lossy().replace('\\', "/").to_lowercase();
+        if !seen.insert(key) {
+            continue;
+        }
+        let path_str = resolved.to_string_lossy().into_owned();
+        let name = resolved
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or(&cand)
+            .to_string();
+        out.push(json!({
+            "path": path_str,
+            "name": name,
+        }));
+    }
+    out
+}
+
+fn fnv1a_64(bytes: &[u8]) -> u64 {
+    let mut hash: u64 = 0xcbf29ce484222325;
+    for &b in bytes {
+        hash ^= b as u64;
+        hash = hash.wrapping_mul(0x100000001b3);
+    }
+    // Keep within JS Number.MAX_SAFE_INTEGER (53 bits) so `since` round-trips cleanly.
+    (hash & 0x001f_ffff_ffff_ffff).max(1)
+}
+
+fn maybe_downscale_thumbnail(bytes: &[u8], ext: &str) -> Option<(Vec<u8>, &'static str)> {
+    if bytes.len() <= 220 * 1024 {
+        return None;
+    }
+    let fmt = match ext {
+        "png" => image::ImageFormat::Png,
+        "jpg" | "jpeg" => image::ImageFormat::Jpeg,
+        "webp" => image::ImageFormat::WebP,
+        "bmp" => image::ImageFormat::Bmp,
+        _ => return None,
+    };
+    let img = image::load_from_memory_with_format(bytes, fmt).ok()?;
+    let (w, h) = (img.width(), img.height());
+    let thumb = if w > 960 || h > 960 {
+        img.resize(960, 960, image::imageops::FilterType::Triangle)
+    } else {
+        img
+    };
+    let mut out = std::io::Cursor::new(Vec::with_capacity(bytes.len() / 3));
+    // PNG preserves transparency for game sprites; JPEG shrinks opaque photos dramatically.
+    let (out_fmt, mime) = if matches!(ext, "jpg" | "jpeg") {
+        (image::ImageFormat::Jpeg, "image/jpeg")
+    } else {
+        (image::ImageFormat::Png, "image/png")
+    };
+    thumb.write_to(&mut out, out_fmt).ok()?;
+    let encoded = out.into_inner();
+    if encoded.len() < bytes.len() {
+        Some((encoded, mime))
+    } else {
+        None
+    }
+}
+
+fn chat_conversation_meta(app: &AppHandle, conv_id: &str) -> (String, String) {
+    let mut agent = "claude".to_string();
+    let mut cwd = String::new();
+    if let Ok(Some(raw)) = crate::chat::store::chat_store_load(app.clone(), None) {
+        if let Ok(doc) = serde_json::from_str::<Value>(&raw) {
+            if let Some(conv) = doc
+                .get("conversations")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .find(|c| c.get("id").and_then(Value::as_str) == Some(conv_id))
+            {
+                if let Some(a) = conv.get("agent").and_then(Value::as_str) {
+                    agent = a.to_string();
+                }
+                if let Some(c) = conv
+                    .get("cwd")
+                    .or_else(|| conv.get("projectPath"))
+                    .and_then(Value::as_str)
+                {
+                    cwd = c.to_string();
+                }
+            }
+        }
+    }
+    (agent, cwd)
 }
 
 pub(super) fn handle_api(
@@ -309,21 +475,7 @@ pub(super) fn handle_api(
         let doc = super::super::appearance::projects_document(app);
         let shared_roots = super::super::workspace::shared_project_roots(&doc);
         let resolved = resolve_remote_file_path(&raw_path, &cwd, &shared_roots);
-        let lower = resolved.to_string_lossy().to_lowercase();
-        let blocked = [
-            ".credentials.json",
-            ".claude.json",
-            "auth.json",
-            "\\.ssh\\",
-            "/.ssh/",
-            "id_rsa",
-            "id_ed25519",
-            "\\.env",
-            "/.env",
-        ]
-        .iter()
-        .any(|needle| lower.contains(needle));
-        if blocked {
+        if is_blocked_remote_path(&resolved) {
             return respond(
                 stream,
                 403,
@@ -344,6 +496,12 @@ pub(super) fn handle_api(
             .and_then(|s| s.to_str())
             .unwrap_or("")
             .to_ascii_lowercase();
+        let want_thumb = query_value(target, "thumb").as_deref() == Some("1");
+        if want_thumb {
+            if let Some((thumb_bytes, thumb_mime)) = maybe_downscale_thumbnail(&bytes, &ext) {
+                return respond_cached_file_bytes(stream, 200, thumb_mime, &thumb_bytes);
+            }
+        }
         let content_type = match ext.as_str() {
             "png" => "image/png",
             "jpg" | "jpeg" => "image/jpeg",
@@ -359,7 +517,7 @@ pub(super) fn handle_api(
             | "lua" | "toml" | "yaml" | "yml" => "text/plain; charset=utf-8",
             _ => "application/octet-stream",
         };
-        return respond_asset_bytes(stream, 200, content_type, &bytes);
+        return respond_cached_file_bytes(stream, 200, content_type, &bytes);
     }
     if path == "/api/scrollback" {
         let id = query_value(target, "id").ok_or_else(|| "Missing PTY id".to_string())?;
@@ -396,9 +554,29 @@ pub(super) fn handle_api(
                 .ok()
                 .flatten()
                 .unwrap_or_else(|| "[]".to_string());
+            let (conv_agent, conv_cwd) = chat_conversation_meta(app, conv_id);
+            let revision = fnv1a_64(raw.as_bytes());
+            let since = query_value(target, "since").and_then(|v| v.parse::<u64>().ok());
+            if since == Some(revision) {
+                return respond(
+                    stream,
+                    200,
+                    "application/json",
+                    &json!({
+                        "supported": true,
+                        "agent": conv_agent,
+                        "unchanged": true,
+                        "revision": revision,
+                    })
+                    .to_string(),
+                );
+            }
+            let doc = super::super::appearance::projects_document(app);
+            let shared_roots = super::super::workspace::shared_project_roots(&doc);
             let items: Vec<Value> = serde_json::from_str(&raw).unwrap_or_default();
+            let start_idx = items.len().saturating_sub(MAX_TRANSCRIPT_EVENTS);
             let mut messages = Vec::new();
-            for item in &items {
+            for item in &items[start_idx..] {
                 let role = item.get("role").and_then(Value::as_str).unwrap_or("");
                 if role == "user" {
                     let text = item.get("text").and_then(Value::as_str).unwrap_or("").trim();
@@ -408,10 +586,12 @@ pub(super) fn handle_api(
                         .cloned()
                         .unwrap_or_default();
                     if !text.is_empty() || !attachments.is_empty() {
+                        let images = extract_verified_images(text, &conv_cwd, &shared_roots);
                         messages.push(json!({
                             "role": "user",
                             "text": text,
                             "attachments": attachments,
+                            "images": images,
                         }));
                     }
                 } else if role == "assistant" {
@@ -432,18 +612,22 @@ pub(super) fn handle_api(
                     }
                     let text = parts.join("\n\n");
                     if !text.trim().is_empty() {
-                        messages.push(json!({ "role": "assistant", "text": text }));
+                        let images = extract_verified_images(&text, &conv_cwd, &shared_roots);
+                        messages.push(json!({
+                            "role": "assistant",
+                            "text": text,
+                            "images": images,
+                        }));
                     }
                 }
             }
-            let revision = items.len() as u64;
             return respond_large(
                 stream,
                 200,
                 "application/json",
                 &json!({
                     "supported": true,
-                    "agent": "claude",
+                    "agent": conv_agent,
                     "messages": messages,
                     "revision": revision,
                 })
@@ -485,6 +669,24 @@ pub(super) fn handle_api(
         ) {
             Ok(snapshot) => {
                 let mut payload = serde_json::to_value(snapshot).map_err(|e| e.to_string())?;
+                if payload.get("unchanged").and_then(Value::as_bool) != Some(true) {
+                    let doc = super::super::appearance::projects_document(app);
+                    let shared_roots = super::super::workspace::shared_project_roots(&doc);
+                    if let Some(msgs) = payload.get_mut("messages").and_then(Value::as_array_mut) {
+                        for msg in msgs {
+                            let role = msg.get("role").and_then(Value::as_str).unwrap_or("");
+                            if role == "assistant" || role == "user" {
+                                let text = msg.get("text").and_then(Value::as_str).unwrap_or("");
+                                if !text.is_empty() {
+                                    let imgs = extract_verified_images(text, &tab.cwd, &shared_roots);
+                                    if !imgs.is_empty() {
+                                        msg["images"] = Value::Array(imgs);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 payload["supported"] = Value::Bool(true);
                 payload["agent"] = Value::String(tab.agent);
                 respond_large(stream, 200, "application/json", &payload.to_string())

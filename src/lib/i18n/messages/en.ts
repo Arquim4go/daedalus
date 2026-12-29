@@ -2100,6 +2100,14 @@ export const en = {
   'term.workersOnScreenDesc': 'Open each worker as a live pane beside the planner.',
   'term.createMore': 'Create more',
   'term.createOrchestration': 'Create orchestration',
+  'term.orchestratorToggle': 'Orchestrator',
+  'term.orchestratorToggleChatDesc':
+    'Defines this chat as an orchestrator to delegate and coordinate other agents.',
+  'term.orchestratorToggleTerminalDesc':
+    'Defines this terminal as an orchestrator to delegate and coordinate other agents.',
+  'term.openOrchestratorChat': 'Open orchestrator chat',
+  'term.openOrchestratorAgent': 'Open {agent} (Orchestrator)',
+  'term.orchestratorBadge': 'Orchestrator',
   'term.wslBadgeLabel': 'Running inside WSL · {distro}',
   'term.wslPick': 'WSL',
   'term.wslPickTitle': 'Open a folder inside a WSL distro',

@@ -114,6 +114,22 @@ pub(super) fn respond_asset_bytes(
     )
 }
 
+pub(super) fn respond_cached_file_bytes(
+    stream: &mut TcpStream,
+    status: u16,
+    content_type: &str,
+    body: &[u8],
+) -> Result<(), String> {
+    respond_bytes_with_limit(
+        stream,
+        status,
+        content_type,
+        body,
+        MAX_STATIC_ASSET,
+        "private, max-age=300",
+    )
+}
+
 pub(super) fn respond_immutable_asset(
     stream: &mut TcpStream,
     status: u16,
@@ -161,9 +177,12 @@ fn respond_bytes_with_limit(
         429 => "Too Many Requests",
         _ => "Error",
     };
-    let response = format!("HTTP/1.1 {status} {reason}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nConnection: close\r\nCache-Control: {cache_control}\r\nReferrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\nContent-Security-Policy: default-src 'self'; connect-src 'self' ws:; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; base-uri 'none'; frame-ancestors 'none'\r\n\r\n", body.len());
-    stream
+    let response = format!("HTTP/1.1 {status} {reason}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nConnection: close\r\nCache-Control: {cache_control}\r\nReferrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\nContent-Security-Policy: default-src 'self'; connect-src 'self' ws: wss:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; base-uri 'none'; frame-ancestors 'none'\r\n\r\n", body.len());
+    let write_res = stream
         .write_all(response.as_bytes())
         .and_then(|_| stream.write_all(body))
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string());
+    let _ = stream.flush();
+    let _ = stream.shutdown(std::net::Shutdown::Write);
+    write_res
 }

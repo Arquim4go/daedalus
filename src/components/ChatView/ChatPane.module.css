@@ -33,6 +33,22 @@
   margin: 0;
 }
 
+.orchestratorBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--status-working, #34d399) 42%, var(--border));
+  background: color-mix(in srgb, var(--status-working, #34d399) 12%, transparent);
+  color: var(--status-working, #34d399);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
 .meta {
   display: flex;
   align-items: center;

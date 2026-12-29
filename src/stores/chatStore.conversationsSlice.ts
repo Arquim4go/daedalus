@@ -60,6 +60,8 @@ export function createConversationsSlice({
           model: current?.model,
           cwd: current?.cwd ?? '',
           projectId: current?.projectId ?? null,
+          claudeConfigDir: current?.claudeConfigDir,
+          isOrchestrator: current?.isOrchestrator,
         })
         get().bindGridPane(pane, id)
         return
@@ -68,7 +70,15 @@ export function createConversationsSlice({
       openInFocused(null)
     },
 
-    createConversation: ({ agent, model, cwd, projectId, permissionMode, claudeConfigDir }) => {
+    createConversation: ({
+      agent,
+      model,
+      cwd,
+      projectId,
+      permissionMode,
+      claudeConfigDir,
+      isOrchestrator,
+    }) => {
       const id = newId()
       const now = Date.now()
       const conv: ChatConversation = {
@@ -81,6 +91,7 @@ export function createConversationsSlice({
         model: model ?? (agent === get().draftAgent ? get().draftModel : DEFAULT_MODEL[agent]),
         permissionMode: permissionMode ?? get().draftPermissionMode,
         ...(claudeConfigDir ? { claudeConfigDir } : {}),
+        ...(isOrchestrator !== undefined ? { isOrchestrator } : {}),
         sessionId: null,
         createdAt: now,
         updatedAt: now,
@@ -177,6 +188,7 @@ export function createConversationsSlice({
         projectId: source.projectId,
         model,
         permissionMode: source.permissionMode,
+        ...(source.isOrchestrator !== undefined ? { isOrchestrator: source.isOrchestrator } : {}),
         sessionId: null,
         createdAt: now,
         updatedAt: now,
@@ -215,6 +227,7 @@ export function createConversationsSlice({
         model: same ? source.model : DEFAULT_MODEL[agent],
         effort: same ? source.effort : undefined,
         permissionMode: source.permissionMode,
+        ...(source.isOrchestrator !== undefined ? { isOrchestrator: source.isOrchestrator } : {}),
         sessionId: null,
         createdAt: now,
         updatedAt: now,

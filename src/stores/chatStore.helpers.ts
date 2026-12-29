@@ -20,8 +20,14 @@ export function chatPlannerId(conversationId: string): string {
   return `chat-${conversationId}`
 }
 
+export function isChatOrchestrator(conv: Pick<ChatConversation, 'isOrchestrator'>): boolean {
+  return (
+    conv.isOrchestrator ?? useProjectsStore.getState().preferences.enabledFeatures.orchestrator
+  )
+}
+
 export async function codexPlanner(conv: ChatConversation): Promise<string | null> {
-  if (!useProjectsStore.getState().preferences.enabledFeatures.orchestrator) return null
+  if (!isChatOrchestrator(conv)) return null
   const plannerId = chatPlannerId(conv.id)
   try {
     await codexMcpConfigWrite(conv.cwd, plannerId, conv.title, 'codex')
@@ -33,7 +39,7 @@ export async function codexPlanner(conv: ChatConversation): Promise<string | nul
 
 // Subagent and tool hooks only; voice hooks would race the chat's own permission prompt
 export async function chatHooksSettings(conv: ChatConversation): Promise<string | null> {
-  if (!useProjectsStore.getState().preferences.enabledFeatures.orchestrator) return null
+  if (!isChatOrchestrator(conv)) return null
   return agentHooksSettingsPath(chatPlannerId(conv.id), true, undefined, false).catch(() => null)
 }
 
@@ -44,6 +50,7 @@ export async function chatMcpConfigs(conv: ChatConversation): Promise<string[]> 
     ptyId: plannerId,
     cwd: conv.cwd,
     graphifyRepo: graphifyRepoOf(project, conv.cwd),
+    orchestratorOverride: isChatOrchestrator(conv),
   }).catch(() => null)
   if (!extras) return []
   if (extras.orchestrator) {

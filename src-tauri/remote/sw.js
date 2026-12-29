@@ -1,4 +1,4 @@
-const CACHE_NAME = 'daedalus-remote-v2'
+const CACHE_NAME = 'daedalus-remote-v6'
 const SHELL_ASSETS = [
   '/',
   '/index.html',

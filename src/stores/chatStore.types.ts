@@ -57,6 +57,7 @@ export type NewChatArgs = {
   projectId: string | null
   permissionMode?: ChatPermissionMode
   claudeConfigDir?: string
+  isOrchestrator?: boolean
 }
 
 export type ChatState = {

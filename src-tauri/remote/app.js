@@ -925,14 +925,189 @@ function activeRemoteCwd() {
   return worker?.cwd || ''
 }
 
-function remoteFileUrl(filePath) {
+function remoteFileUrl(filePath, options = {}) {
   const clean = String(filePath ?? '').replace(/&amp;/g, '&')
   const params = new URLSearchParams({
     path: clean,
     cwd: activeRemoteCwd(),
     token: sessionToken || '',
   })
+  if (options.thumb) params.set('thumb', '1')
   return `/api/file?${params.toString()}`
+}
+
+const imageBlobCache = new Map()
+const imageInFlight = new Map()
+const imageQueue = []
+let activeImageDownloads = 0
+let messageImageObserver = null
+const MAX_CONCURRENT_IMAGES = 3
+
+function imageCacheKey(url) {
+  return String(url || '').replace(/([?&])token=[^&]*/g, '$1token=')
+}
+
+function remoteImageCardMarkup(rawPath, altLabel, renderedSet) {
+  const cleanPath = String(rawPath ?? '').replace(/&amp;/g, '&').trim()
+  const shortName = cleanPath.split(/[/\\]/).pop() || cleanPath
+  const baseName = shortName.toLowerCase()
+  if (renderedSet) {
+    renderedSet.add(cleanPath.toLowerCase())
+    if (baseName) renderedSet.add(baseName)
+  }
+  const thumbUrl = /^https?:\/\//i.test(cleanPath)
+    ? cleanPath
+    : remoteFileUrl(cleanPath, { thumb: true })
+  const fullUrl = /^https?:\/\//i.test(cleanPath) ? cleanPath : remoteFileUrl(cleanPath)
+  const cached = imageBlobCache.get(imageCacheKey(thumbUrl))
+  const label = altLabel || shortName
+  const captionHtml = `<span class="msg-image-caption"><span class="msg-image-caption-name">${escapeHtml(shortName)}</span><span class="msg-image-caption-hint">Toque para ampliar</span></span>`
+  if (cached) {
+    return `<a class="msg-image-link is-loaded" href="${escapeHtml(fullUrl)}" data-full-src="${escapeHtml(fullUrl)}" data-raw-path="${escapeHtml(cleanPath)}" target="_blank" rel="noopener"><img class="msg-image" src="${escapeHtml(cached)}" alt="${escapeHtml(label)}" />${captionHtml}</a>`
+  }
+  return `<a class="msg-image-link is-pending" href="${escapeHtml(fullUrl)}" data-remote-src="${escapeHtml(thumbUrl)}" data-full-src="${escapeHtml(fullUrl)}" data-raw-path="${escapeHtml(cleanPath)}" target="_blank" rel="noopener"><span class="msg-image-status">Carregando miniatura… (${escapeHtml(shortName)})</span><img class="msg-image" alt="${escapeHtml(label)}" />${captionHtml}</a>`
+}
+
+async function fetchImageBlobWithRetry(url, attempts = 3) {
+  const key = imageCacheKey(url)
+  if (imageBlobCache.has(key)) return imageBlobCache.get(key)
+  if (imageInFlight.has(key)) return imageInFlight.get(key)
+
+  const promise = (async () => {
+    let lastErr = null
+    for (let i = 0; i < attempts; i += 1) {
+      try {
+        const controller = new AbortController()
+        const timer = window.setTimeout(() => controller.abort(), 25_000)
+        const headers = sessionToken ? { Authorization: `Bearer ${sessionToken}` } : {}
+        const res = await fetch(url, { headers, signal: controller.signal })
+        window.clearTimeout(timer)
+        if (res.status === 404 || res.status === 403) {
+          const notFound = new Error(`HTTP ${res.status}`)
+          notFound.permanent = true
+          throw notFound
+        }
+        if (!res.ok) throw new Error(`HTTP ${res.status}`)
+        const blob = await res.blob()
+        if (!blob || blob.size === 0) throw new Error('Empty image')
+        const objectUrl = URL.createObjectURL(blob)
+        imageBlobCache.set(key, objectUrl)
+        return objectUrl
+      } catch (err) {
+        lastErr = err
+        if (err?.permanent) break
+        if (i < attempts - 1) {
+          await new Promise((r) => window.setTimeout(r, 450 * (i + 1)))
+        }
+      }
+    }
+    throw lastErr || new Error('Image load failed')
+  })()
+
+  imageInFlight.set(key, promise)
+  try {
+    return await promise
+  } finally {
+    imageInFlight.delete(key)
+  }
+}
+
+function applyLoadedImageToLink(link, blobUrl) {
+  if (!link || !link.isConnected) return
+  const img = link.querySelector('img.msg-image')
+  const status = link.querySelector('.msg-image-status')
+  if (img) img.src = blobUrl
+  if (status) status.remove()
+  link.classList.remove('is-pending', 'is-error')
+  link.classList.add('is-loaded')
+  link.removeAttribute('data-remote-src')
+}
+
+function pumpImageQueue() {
+  while (activeImageDownloads < MAX_CONCURRENT_IMAGES && imageQueue.length > 0) {
+    const link = imageQueue.shift()
+    if (!link || !link.isConnected) continue
+    const src = link.getAttribute('data-remote-src')
+    if (!src) continue
+    const cached = imageBlobCache.get(imageCacheKey(src))
+    if (cached) {
+      applyLoadedImageToLink(link, cached)
+      continue
+    }
+    if (link.dataset.loading === '1') continue
+    link.dataset.loading = '1'
+    activeImageDownloads += 1
+    fetchImageBlobWithRetry(src)
+      .then((blobUrl) => {
+        applyLoadedImageToLink(link, blobUrl)
+      })
+      .catch((err) => {
+        if (!link.isConnected) return
+        delete link.dataset.loading
+        if (err?.permanent) {
+          link.style.display = 'none'
+          return
+        }
+        link.classList.remove('is-pending')
+        link.classList.add('is-error')
+        let status = link.querySelector('.msg-image-status')
+        if (!status) {
+          status = document.createElement('span')
+          status.className = 'msg-image-status'
+          link.prepend(status)
+        }
+        status.textContent = 'Falha ao carregar imagem · Toque para tentar de novo'
+      })
+      .finally(() => {
+        activeImageDownloads = Math.max(0, activeImageDownloads - 1)
+        pumpImageQueue()
+      })
+  }
+}
+
+function enqueueImageLink(link, priority = false) {
+  if (!link || !link.getAttribute('data-remote-src')) return
+  const src = link.getAttribute('data-remote-src')
+  const cached = imageBlobCache.get(imageCacheKey(src))
+  if (cached) {
+    applyLoadedImageToLink(link, cached)
+    return
+  }
+  if (link.dataset.loading === '1' || imageQueue.includes(link)) return
+  if (priority) imageQueue.unshift(link)
+  else imageQueue.push(link)
+  pumpImageQueue()
+}
+
+function observePendingImages() {
+  if (messageImageObserver) {
+    messageImageObserver.disconnect()
+    messageImageObserver = null
+  }
+  const container = document.querySelector('#messages')
+  const pending = [...document.querySelectorAll('.msg-image-link[data-remote-src]')]
+  if (!pending.length) return
+
+  // Eagerly enqueue the newest 6 images at the bottom so Android WebView never stalls on nested scroll lazy-load.
+  const newest = pending.slice(-6).reverse()
+  newest.forEach((link) => enqueueImageLink(link, true))
+
+  if ('IntersectionObserver' in window) {
+    messageImageObserver = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            messageImageObserver?.unobserve(entry.target)
+            enqueueImageLink(entry.target)
+          }
+        })
+      },
+      { root: container || null, rootMargin: '600px 0px' },
+    )
+    pending.forEach((link) => messageImageObserver.observe(link))
+  } else {
+    pending.forEach((link) => enqueueImageLink(link))
+  }
 }
 
 function isImagePath(p) {
@@ -945,39 +1120,60 @@ function isLocalFileHref(href) {
   return /^file:\/\//i.test(s) || /^[A-Za-z]:[/\\]/.test(s) || s.startsWith('/') || FILE_EXT_RE.test(s)
 }
 
-function inlineMarkdown(escaped) {
+function resolveVerifiedPath(raw, verifiedMap) {
+  const clean = String(raw ?? '').replace(/&amp;/g, '&').trim()
+  if (!verifiedMap || !clean) return clean
+  const direct = verifiedMap.get(clean.toLowerCase())
+  if (direct) return direct
+  const base = clean.split(/[/\\]/).pop()?.toLowerCase()
+  if (base && verifiedMap.has(base)) return verifiedMap.get(base)
+  return clean
+}
+
+function inlineMarkdown(escaped, verifiedMap, renderedSet) {
   return escaped
-    .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, alt, rawSrc) => {
-      const src = /^https?:\/\//i.test(rawSrc) ? rawSrc : remoteFileUrl(rawSrc)
-      return `<a class="msg-image-link" href="${escapeHtml(src)}" target="_blank" rel="noopener"><img class="msg-image" src="${escapeHtml(src)}" alt="${alt}" loading="lazy" /></a>`
+    .replace(/!\[([^\]]*)\]\((?:&lt;([^)]+?)&gt;|([^)\s][^)]*))\)/g, (_, alt, bracketedSrc, plainSrc) => {
+      const rawSrc = resolveVerifiedPath((bracketedSrc || plainSrc || '').trim(), verifiedMap)
+      return remoteImageCardMarkup(rawSrc, alt, renderedSet)
     })
-    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label, rawHref) => {
-      if (/^https?:\/\//i.test(rawHref)) {
-        return `<a class="msg-link" href="${escapeHtml(rawHref)}" target="_blank" rel="noopener">${label}</a>`
+    .replace(/\[([^\]]+)\]\((?:&lt;([^)]+?)&gt;|([^)\s][^)]*))\)/g, (_, label, bracketedHref, plainHref) => {
+      const origHref = (bracketedHref || plainHref || '').trim()
+      if (/^https?:\/\//i.test(origHref)) {
+        return `<a class="msg-link" href="${escapeHtml(origHref)}" target="_blank" rel="noopener">${label}</a>`
       }
+      const rawHref = resolveVerifiedPath(origHref, verifiedMap)
       if (isLocalFileHref(rawHref)) {
         const url = remoteFileUrl(rawHref)
         const preview = isImagePath(rawHref)
-          ? `<a class="msg-image-link" href="${escapeHtml(url)}" target="_blank" rel="noopener"><img class="msg-image" src="${escapeHtml(url)}" alt="${label}" loading="lazy" /></a>`
+          ? remoteImageCardMarkup(rawHref, label, renderedSet)
           : ''
         return `<a class="msg-file-link" href="${escapeHtml(url)}" target="_blank" rel="noopener">${label}</a>${preview}`
       }
       return label
     })
     .replace(/`([^`]+)`/g, (_, inner) => {
-      if (isLocalFileHref(inner)) {
-        const url = remoteFileUrl(inner)
-        const preview = isImagePath(inner)
-          ? `<a class="msg-image-link" href="${escapeHtml(url)}" target="_blank" rel="noopener"><img class="msg-image" src="${escapeHtml(url)}" alt="${inner}" loading="lazy" /></a>`
+      const resolvedInner = resolveVerifiedPath(inner, verifiedMap)
+      if (isLocalFileHref(resolvedInner)) {
+        const url = remoteFileUrl(resolvedInner)
+        const preview = isImagePath(resolvedInner)
+          ? remoteImageCardMarkup(resolvedInner, inner, renderedSet)
           : ''
         return `<a class="msg-file-link" href="${escapeHtml(url)}" target="_blank" rel="noopener"><code>${inner}</code></a>${preview}`
       }
       return `<code>${inner}</code>`
     })
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/(<a\b[^>]*>[\s\S]*?<\/a>|<code\b[^>]*>[\s\S]*?<\/code>|<[^>]+>)|((?:[A-Za-z]:[/\\][\w .\-/\\]+|[\w.\-]+[/\\][\w.\-/\\]+)\.(?:png|jpe?g|webp|gif|svg|bmp|ico))/gi, (match, tag, plainImg) => {
+      if (tag) return tag
+      const orig = String(plainImg ?? '').trim()
+      if (!orig || /^https?:\/\//i.test(orig)) return match
+      const raw = resolveVerifiedPath(orig, verifiedMap)
+      const url = remoteFileUrl(raw)
+      return `<a class="msg-file-link" href="${escapeHtml(url)}" target="_blank" rel="noopener"><code>${orig}</code></a>${remoteImageCardMarkup(raw, orig, renderedSet)}`
+    })
 }
 
-function renderMarkdown(text) {
+function renderMarkdown(text, verifiedMap, renderedSet) {
   return String(text ?? '')
     .split('```')
     .map((part, index) => {
@@ -1001,7 +1197,7 @@ function renderMarkdown(text) {
             blocks.push(`<${type}>`)
             listType = type
           }
-          blocks.push(`<li>${inlineMarkdown(escapeHtml(item[2]))}</li>`)
+          blocks.push(`<li>${inlineMarkdown(escapeHtml(item[2]), verifiedMap, renderedSet)}</li>`)
           continue
         }
         closeList()
@@ -1009,10 +1205,10 @@ function renderMarkdown(text) {
         const heading = line.match(/^(#{1,6})\s+(.+)$/)
         if (heading) {
           const tag = heading[1].length < 3 ? 'h3' : 'h4'
-          blocks.push(`<${tag}>${inlineMarkdown(escapeHtml(heading[2]))}</${tag}>`)
+          blocks.push(`<${tag}>${inlineMarkdown(escapeHtml(heading[2]), verifiedMap, renderedSet)}</${tag}>`)
         } else if (line.startsWith('> ')) {
-          blocks.push(`<blockquote>${inlineMarkdown(escapeHtml(line.slice(2)))}</blockquote>`)
-        } else blocks.push(`<p>${inlineMarkdown(escapeHtml(line))}</p>`)
+          blocks.push(`<blockquote>${inlineMarkdown(escapeHtml(line.slice(2)), verifiedMap, renderedSet)}</blockquote>`)
+        } else blocks.push(`<p>${inlineMarkdown(escapeHtml(line), verifiedMap, renderedSet)}</p>`)
       }
       closeList()
       return blocks.join('')
@@ -1072,21 +1268,41 @@ function messageMarkup(message, index, messages) {
       <pre>${escapeHtml(body)}</pre>
     </details>`
   }
-  const attachmentsHtml =
-    Array.isArray(message.attachments) && message.attachments.length > 0
-      ? `<div class="msg-attachments">${message.attachments
-          .map((att) => {
-            const url = remoteFileUrl(att.path)
-            if (att.image) {
-              return `<a class="msg-image-link" href="${escapeHtml(url)}" target="_blank" rel="noopener"><img class="msg-image" src="${escapeHtml(url)}" alt="${escapeHtml(att.name || 'image')}" loading="lazy" /></a>`
-            }
-            return `<a class="msg-file-link" href="${escapeHtml(url)}" target="_blank" rel="noopener">${escapeHtml(att.name || att.path)}</a>`
-          })
-          .join('')}</div>`
-      : ''
+  const verifiedImages = Array.isArray(message.images) ? message.images : []
+  const verifiedMap = new Map()
+  for (const img of verifiedImages) {
+    if (!img?.path) continue
+    verifiedMap.set(String(img.path).toLowerCase(), img.path)
+    if (img.name) verifiedMap.set(String(img.name).toLowerCase(), img.path)
+  }
+  const renderedSet = new Set()
+  const bodyHtml = renderMarkdown(message.text, verifiedMap, renderedSet)
+
+  const extraItems = []
+  if (Array.isArray(message.attachments)) {
+    for (const att of message.attachments) {
+      if (!att?.path) continue
+      if (att.image) {
+        extraItems.push(remoteImageCardMarkup(att.path, att.name || 'image', renderedSet))
+      } else {
+        const url = remoteFileUrl(att.path)
+        extraItems.push(
+          `<a class="msg-file-link" href="${escapeHtml(url)}" target="_blank" rel="noopener">${escapeHtml(att.name || att.path)}</a>`,
+        )
+      }
+    }
+  }
+  for (const img of verifiedImages) {
+    if (!img?.path) continue
+    const lowerPath = String(img.path).toLowerCase()
+    const lowerName = String(img.name || '').toLowerCase()
+    if (renderedSet.has(lowerPath) || (lowerName && renderedSet.has(lowerName))) continue
+    extraItems.push(remoteImageCardMarkup(img.path, img.name || img.path, renderedSet))
+  }
+  const attachmentsHtml = extraItems.length > 0 ? `<div class="msg-attachments">${extraItems.join('')}</div>` : ''
   return `<article class="msg" data-role="${escapeHtml(role)}">
     <div class="msg-heading"><span class="msg-role">${escapeHtml(role === 'user' ? t('role.user') : transcript?.agent ? agentName(transcript.agent) : t('role.assistant'))}</span><button class="copy-message" type="button" data-copy-message="${index}" aria-label="${escapeHtml(t('chat.copy'))}">${icons.copy}<span>${escapeHtml(t('chat.copy'))}</span></button></div>
-    <div class="msg-body">${renderMarkdown(message.text)}${attachmentsHtml}</div>
+    <div class="msg-body">${bodyHtml}${attachmentsHtml}</div>
   </article>`
 }
 
@@ -1139,29 +1355,223 @@ function notifyMobileAlert() {
   }
 }
 
-function openRemoteImageModal(url, rawPath) {
+function openRemoteImageModal(url, rawPath, previewSrc) {
   let modal = document.querySelector('#remote-image-modal')
   if (modal) modal.remove()
   modal = document.createElement('div')
   modal.id = 'remote-image-modal'
   modal.className = 'remote-image-modal'
+  const cachedFull = imageBlobCache.get(imageCacheKey(url))
+  const initialSrc = cachedFull || previewSrc || url
+  const shortName = String(rawPath || url).split(/[/\\]/).pop() || rawPath || 'Imagem'
   modal.innerHTML = `<div class="remote-image-bar">
-    <span class="remote-image-name">${escapeHtml(rawPath || url)}</span>
+    <span class="remote-image-name" title="${escapeHtml(rawPath || url)}">${escapeHtml(shortName)}</span>
+    <span class="remote-image-hd-badge" data-hd-badge>${cachedFull ? 'HD' : 'Carregando HD…'}</span>
     <div class="remote-image-actions">
-      <a class="remote-image-btn" href="${escapeHtml(url)}" download>Baixar</a>
-      ${rawPath ? `<button type="button" class="remote-image-btn" data-copy-path>Copiar caminho</button>` : ''}
-      <button type="button" class="remote-image-btn" data-close-img>Fechar</button>
+      <a class="remote-image-btn" href="${escapeHtml(url)}" download="${escapeHtml(shortName)}">Baixar</a>
+      ${rawPath ? `<button type="button" class="remote-image-btn" data-copy-path>Caminho</button>` : ''}
+      <button type="button" class="remote-image-btn remote-image-close" data-close-img aria-label="Fechar">✕ Fechar</button>
     </div>
   </div>
-  <div class="remote-image-stage"><img src="${escapeHtml(url)}" alt="${escapeHtml(rawPath || 'image')}" /></div>`
+  <div class="remote-image-stage" data-stage>
+    <img class="remote-stage-img" src="${escapeHtml(initialSrc)}" alt="${escapeHtml(rawPath || 'image')}" draggable="false" />
+  </div>
+  <div class="remote-zoom-bar">
+    <button type="button" class="remote-image-btn" data-zoom-out aria-label="Diminuir zoom">−</button>
+    <button type="button" class="remote-image-btn" data-zoom-reset>100%</button>
+    <button type="button" class="remote-image-btn" data-zoom-in aria-label="Aumentar zoom">+</button>
+    <button type="button" class="remote-image-btn" data-zoom-pixel title="Modo Pixel Art nítido">Pixel</button>
+  </div>`
   document.body.appendChild(modal)
+
+  const stage = modal.querySelector('[data-stage]')
+  const stageImg = modal.querySelector('.remote-stage-img')
+  const resetBtn = modal.querySelector('[data-zoom-reset]')
+  const pixelBtn = modal.querySelector('[data-zoom-pixel]')
+  const hdBadge = modal.querySelector('[data-hd-badge]')
+
+  let scale = 1
+  let tx = 0
+  let ty = 0
+  let pixelated = false
+  const MIN_SCALE = 1
+  const MAX_SCALE = 12
+
+  function applyTransform() {
+    if (scale <= 1.01) {
+      scale = 1
+      tx = 0
+      ty = 0
+    }
+    stageImg.style.transform = `translate3d(${tx}px, ${ty}px, 0) scale(${scale})`
+    if (resetBtn) resetBtn.textContent = `${Math.round(scale * 100)}%`
+  }
+
+  function zoomAt(nextScale, clientX, clientY) {
+    const clamped = Math.min(MAX_SCALE, Math.max(MIN_SCALE, nextScale))
+    if (clamped <= 1.01) {
+      scale = 1
+      tx = 0
+      ty = 0
+      applyTransform()
+      return
+    }
+    const rect = stage.getBoundingClientRect()
+    const cx = clientX - (rect.left + rect.width / 2)
+    const cy = clientY - (rect.top + rect.height / 2)
+    const ratio = clamped / scale
+    tx = cx - (cx - tx) * ratio
+    ty = cy - (cy - ty) * ratio
+    scale = clamped
+    applyTransform()
+  }
+
+  modal.querySelector('[data-zoom-in]').addEventListener('click', () => {
+    const r = stage.getBoundingClientRect()
+    zoomAt(scale * 1.5, r.left + r.width / 2, r.top + r.height / 2)
+  })
+  modal.querySelector('[data-zoom-out]').addEventListener('click', () => {
+    const r = stage.getBoundingClientRect()
+    zoomAt(scale / 1.5, r.left + r.width / 2, r.top + r.height / 2)
+  })
+  resetBtn.addEventListener('click', () => {
+    scale = 1
+    tx = 0
+    ty = 0
+    applyTransform()
+  })
+  pixelBtn.addEventListener('click', () => {
+    pixelated = !pixelated
+    stageImg.classList.toggle('is-pixelated', pixelated)
+    pixelBtn.classList.toggle('is-active', pixelated)
+  })
+
+  // Mouse wheel zoom + mouse drag pan (works on desktop browsers too)
+  stage.addEventListener(
+    'wheel',
+    (e) => {
+      e.preventDefault()
+      const factor = e.deltaY < 0 ? 1.2 : 1 / 1.2
+      zoomAt(scale * factor, e.clientX, e.clientY)
+    },
+    { passive: false },
+  )
+
+  let mouseDown = false
+  let lastMx = 0
+  let lastMy = 0
+  stage.addEventListener('mousedown', (e) => {
+    if (scale <= 1) return
+    mouseDown = true
+    lastMx = e.clientX
+    lastMy = e.clientY
+  })
+  window.addEventListener('mousemove', (e) => {
+    if (!mouseDown || !modal.isConnected) return
+    tx += e.clientX - lastMx
+    ty += e.clientY - lastMy
+    lastMx = e.clientX
+    lastMy = e.clientY
+    applyTransform()
+  })
+  window.addEventListener('mouseup', () => {
+    mouseDown = false
+  })
+
+  // Mobile 2-finger pinch-to-zoom, 1-finger drag-to-pan, and double-tap zoom
+  let touchMode = 'none'
+  let startDist = 0
+  let startScale = 1
+  let panStartX = 0
+  let panStartY = 0
+  let lastTapTime = 0
+  let movedDuringTouch = false
+
+  function touchDistance(t1, t2) {
+    return Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY)
+  }
+
+  stage.addEventListener(
+    'touchstart',
+    (e) => {
+      if (e.touches.length === 2) {
+        e.preventDefault()
+        touchMode = 'pinch'
+        movedDuringTouch = true
+        startDist = touchDistance(e.touches[0], e.touches[1])
+        startScale = scale
+      } else if (e.touches.length === 1) {
+        movedDuringTouch = false
+        touchMode = scale > 1 ? 'pan' : 'tap'
+        panStartX = e.touches[0].clientX
+        panStartY = e.touches[0].clientY
+      }
+    },
+    { passive: false },
+  )
+
+  stage.addEventListener(
+    'touchmove',
+    (e) => {
+      if (touchMode === 'pinch' && e.touches.length === 2) {
+        e.preventDefault()
+        const dist = touchDistance(e.touches[0], e.touches[1])
+        if (startDist > 0) {
+          const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2
+          const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2
+          zoomAt(startScale * (dist / startDist), midX, midY)
+        }
+      } else if (e.touches.length === 1 && scale > 1) {
+        const dx = e.touches[0].clientX - panStartX
+        const dy = e.touches[0].clientY - panStartY
+        if (Math.hypot(dx, dy) > 4) movedDuringTouch = true
+        e.preventDefault()
+        tx += dx
+        ty += dy
+        panStartX = e.touches[0].clientX
+        panStartY = e.touches[0].clientY
+        applyTransform()
+      }
+    },
+    { passive: false },
+  )
+
+  stage.addEventListener('touchend', (e) => {
+    if (e.touches.length === 0 && !movedDuringTouch && e.changedTouches.length === 1) {
+      const now = Date.now()
+      const touch = e.changedTouches[0]
+      if (now - lastTapTime < 300) {
+        zoomAt(scale > 1.2 ? 1 : 3, touch.clientX, touch.clientY)
+        lastTapTime = 0
+        return
+      }
+      lastTapTime = now
+    }
+    if (e.touches.length === 1 && scale > 1) {
+      touchMode = 'pan'
+      panStartX = e.touches[0].clientX
+      panStartY = e.touches[0].clientY
+    } else if (e.touches.length === 0) {
+      touchMode = 'none'
+    }
+  })
+
+  if (!cachedFull && url && url.startsWith('/api/file')) {
+    fetchImageBlobWithRetry(url, 3)
+      .then((blobUrl) => {
+        if (stageImg && modal.isConnected) {
+          stageImg.src = blobUrl
+          if (hdBadge) hdBadge.textContent = 'HD'
+        }
+      })
+      .catch(() => {
+        if (hdBadge && modal.isConnected) hdBadge.textContent = 'Preview'
+      })
+  }
   if (window.history?.pushState) {
     window.history.pushState({ remoteView: 'image-modal' }, '')
   }
   modal.querySelector('[data-close-img]').addEventListener('click', () => modal.remove())
-  modal.addEventListener('click', (e) => {
-    if (e.target === modal || e.target.classList.contains('remote-image-stage')) modal.remove()
-  })
   const copyBtn = modal.querySelector('[data-copy-path]')
   if (copyBtn) {
     copyBtn.addEventListener('click', async () => {
@@ -1172,20 +1582,28 @@ function openRemoteImageModal(url, rawPath) {
 }
 
 function bindMessageActions(messages) {
-  document.querySelectorAll('.msg-image').forEach((img) => {
-    img.addEventListener('error', () => {
-      const link = img.closest('.msg-image-link')
-      if (link) link.style.display = 'none'
-      else img.style.display = 'none'
-    })
-  })
   document.querySelectorAll('.msg-image-link').forEach((link) => {
     link.addEventListener('click', (event) => {
       event.preventDefault()
+      if (link.classList.contains('is-error')) {
+        const remoteSrc = link.getAttribute('data-remote-src') || link.getAttribute('data-full-src')
+        if (remoteSrc) {
+          link.classList.remove('is-error')
+          link.classList.add('is-pending')
+          link.setAttribute('data-remote-src', remoteSrc)
+          const status = link.querySelector('.msg-image-status')
+          if (status) status.textContent = 'Recarregando imagem…'
+          enqueueImageLink(link, true)
+          return
+        }
+      }
       const img = link.querySelector('img')
-      openRemoteImageModal(link.getAttribute('href') || img?.src || '', img?.alt || '')
+      const fullUrl = link.getAttribute('data-full-src') || link.getAttribute('href') || ''
+      const rawPath = link.getAttribute('data-raw-path') || img?.alt || ''
+      openRemoteImageModal(fullUrl, rawPath, img?.getAttribute('src') || '')
     })
   })
+  observePendingImages()
   document.querySelectorAll('[data-copy-message]').forEach((button) => {
     button.addEventListener('click', async () => {
       const message = messages[Number(button.dataset.copyMessage)]
@@ -2202,6 +2620,15 @@ function syncViewportMetrics() {
   const offset = Math.round(viewport ? viewport.offsetTop : 0)
   root.style.setProperty('--app-height', `${height}px`)
   root.style.setProperty('--viewport-offset', `${offset}px`)
+  if (navigator.userAgent.includes('DaedalusMobileApp/1.0')) {
+    const screenH = window.screen?.height || 0
+    const keyboardOpen = screenH > 0 && height < screenH * 0.76
+    root.style.setProperty('--legacy-safe-top', '36px')
+    root.style.setProperty('--legacy-safe-bottom', keyboardOpen ? '8px' : '52px')
+  } else {
+    root.style.setProperty('--legacy-safe-top', '0px')
+    root.style.setProperty('--legacy-safe-bottom', '0px')
+  }
   scheduleTerminalFit()
 }
 

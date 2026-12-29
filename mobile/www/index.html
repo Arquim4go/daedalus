@@ -24,7 +24,10 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        padding: 24px;
+        padding: calc(24px + env(safe-area-inset-top, 0px))
+          calc(24px + env(safe-area-inset-right, 0px))
+          calc(24px + env(safe-area-inset-bottom, 0px))
+          calc(24px + env(safe-area-inset-left, 0px));
       }
       .card {
         width: 100%;
@@ -130,7 +133,7 @@
         <img src="./icon.png" alt="Daedalus" />
         <div>
           <h1>Daedalus</h1>
-          <p>Controle Remoto sem VPN</p>
+          <p>Controle Remoto</p>
         </div>
       </div>
 
@@ -168,7 +171,7 @@
       ></a>
 
       <p class="hint">
-        No Daedalus do PC, ative o Controle Remoto em modo <strong>Sem VPN (Cloudflare Tunnel)</strong>,
+        No Daedalus do PC, ative o Controle Remoto em modo <strong>Acesso Externo (Cloudflare)</strong>,
         abra o pareamento e aponte a câmera para o QR Code.
       </p>
     </main>

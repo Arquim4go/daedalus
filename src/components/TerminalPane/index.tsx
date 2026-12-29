@@ -1,6 +1,6 @@
 import { useDraggable, useDroppable } from '@dnd-kit/core'
 import { confirm } from '@tauri-apps/plugin-dialog'
-import { GripVertical, X } from 'lucide-react'
+import { GripVertical, Workflow, X } from 'lucide-react'
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 
 import { plannerIdsOf, usePlannerJobs } from '../../hooks/usePlannerJobs'
@@ -131,6 +131,9 @@ export const TerminalPane = memo(function TerminalPane({
   const terminalTheme = useProjectsStore(
     (s) => s.preferences.terminalTheme ?? s.preferences.uiTheme,
   )
+  const orchestratorFeatureEnabled = useProjectsStore(
+    (s) => s.preferences.enabledFeatures.orchestrator,
+  )
 
   // Repository to hand the Graphify MCP to when the project enables it (XTermView resolves the
   // config and bootstrap).
@@ -226,6 +229,11 @@ export const TerminalPane = memo(function TerminalPane({
         ?.paneGroups?.some(
           (group) => group.kind === 'orchestration' && group.paneIds.includes(terminal.id),
         ) ?? false,
+  )
+  const isOrchestratorTerminal = Boolean(
+    activeTab &&
+      !isShell &&
+      (activeTab.isOrchestrator ?? (orchestrated || orchestratorFeatureEnabled)),
   )
 
   const [orchestrationPending, setOrchestrationPending] = useState(false)
@@ -504,6 +512,15 @@ export const TerminalPane = memo(function TerminalPane({
                       {headerTitle}
                     </span>
                   )}
+                  {isOrchestratorTerminal ? (
+                    <span
+                      className={styles.orchestratorBadge}
+                      title={t('term.orchestratorToggleTerminalDesc')}
+                    >
+                      <Workflow size={10} />
+                      <span>{t('term.orchestratorBadge')}</span>
+                    </span>
+                  ) : null}
                   <WslBadge cwd={cwd} />
                 </div>
               </>

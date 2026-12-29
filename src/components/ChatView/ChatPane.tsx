@@ -1,4 +1,4 @@
-import { Gauge } from 'lucide-react'
+import { Gauge, Workflow } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 
 import { usePlannerJobs } from '../../hooks/usePlannerJobs'
@@ -73,6 +73,9 @@ export function ChatPane({
   const [findOpen, setFindOpen] = useState(false)
   const [mcpOpen, setMcpOpen] = useState(false)
   const sidebarVisible = useProjectsStore((s) => s.preferences.rightSidebarVisible)
+  const orchestratorFeatureEnabled = useProjectsStore(
+    (s) => s.preferences.enabledFeatures.orchestrator,
+  )
   const sidebarMode = useUiStore((s) => s.rightSidebarMode)
   const toolsOpen = sidebarVisible && sidebarMode === 'chat'
 
@@ -507,6 +510,15 @@ export function ChatPane({
           >
             {conv.title}
           </h1>
+          {(conv.isOrchestrator ?? orchestratorFeatureEnabled) ? (
+            <span
+              className={styles.orchestratorBadge}
+              title={t('term.orchestratorToggleChatDesc')}
+            >
+              <Workflow size={11} />
+              <span>{t('term.orchestratorBadge')}</span>
+            </span>
+          ) : null}
           {embedded ? null : (
             <span className={styles.meta}>
               <span

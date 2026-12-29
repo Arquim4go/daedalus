@@ -54,12 +54,11 @@ import { RowSelect, type RowSelectOption } from './RowSelect'
 import { SubmitError } from './SubmitError'
 import { submitOnCtrlEnter, useGuardedSubmit } from './useGuardedSubmit'
 
-const PLANNER_AGENTS: AgentType[] = ['claude', 'codex']
 const CHAT_AGENTS: AgentType[] = ['claude', 'codex']
 
 const BROWSE_OPTION = '__browse__'
 
-type SessionMode = 'chat' | 'terminal' | 'orchestration'
+type SessionMode = 'chat' | 'terminal'
 
 function shortenPath(path: string): string {
   const segments = pathSegments(path)
@@ -105,6 +104,7 @@ export function NewTerminalModal() {
   const router9 = useRouter9Runtime(open)
   const [useRouter9, setUseRouter9] = useState(false)
   const [mode, setMode] = useState<SessionMode>('terminal')
+  const [isOrchestrator, setIsOrchestrator] = useState(false)
   const [type, setType] = useState<AgentType>('claude')
   const { accounts: agentAccounts, reload: reloadAccounts } = useAccountsForAgent(type, open)
   const { claudeAccounts: allClaudeAccounts } = useAgentAccounts(open)
@@ -124,13 +124,12 @@ export function NewTerminalModal() {
   const visibleAgents = allAgents.filter(
     (agent) => isAgentEnabled(enabled, agent.type) && (!only || only.includes(agent.type)),
   )
-  const plannerAgents = visibleAgents.filter((a) => PLANNER_AGENTS.includes(a.type))
   const chatAgents = visibleAgents.filter((a) => CHAT_AGENTS.includes(a.type))
-  const canOrchestrate = !isPlannerContext && plannerAgents.length > 0
   const canChat = !isPlannerContext && !only && chatAgents.length > 0
-  const orchestrating = canOrchestrate && mode === 'orchestration'
   const chatting = canChat && mode === 'chat'
-  const modeAgents = orchestrating ? plannerAgents : chatting ? chatAgents : visibleAgents
+  const modeAgents = chatting ? chatAgents : visibleAgents
+  const showOrchestratorSwitch = !isShellAgentType(type)
+  const orchestrating = showOrchestratorSwitch && isOrchestrator
   const defaultType =
     visibleAgents.find((agent) => agent.type === 'claude')?.type ??
     visibleAgents[0]?.type ??
@@ -175,6 +174,7 @@ export function NewTerminalModal() {
     setType(startType)
     setSelectedAccountDir('')
     setMode(startMode)
+    setIsOrchestrator(Boolean(isPlannerContext))
     setCreateMore(false)
     setRunAsAdmin(false)
     setUseRouter9(router9.config.defaultForNewAgents)
@@ -206,6 +206,7 @@ export function NewTerminalModal() {
     inheritedCwd,
     startType,
     startMode,
+    isPlannerContext,
     alwaysStartUnrestricted,
     router9.config.defaultForNewAgents,
   ])
@@ -214,6 +215,7 @@ export function NewTerminalModal() {
     setType(defaultType)
     setSelectedAccountDir('')
     setMode('terminal')
+    setIsOrchestrator(false)
     setCreateMore(false)
     setUseRouter9(false)
     setCwd('')
@@ -263,6 +265,7 @@ export function NewTerminalModal() {
       gridId = project?.grids?.length ? DEFAULT_GRID_ID : undefined
     }
     setPreferences({ lastSessionMode: chatting ? 'chat' : 'terminal' })
+    if (orchestrating) enableOrchestratorFeature()
     if (chatting) {
       const chatAgent = type === 'codex' ? 'codex' : 'claude'
       if (useChatStore.getState().draftAgent !== chatAgent) {
@@ -275,6 +278,7 @@ export function NewTerminalModal() {
         projectId: context.projectId,
         permissionMode: startPermissionMode(Boolean(unrestricted[type]), draftMode),
         claudeConfigDir: selectedAccountDir || undefined,
+        isOrchestrator: orchestrating,
       })
       createChatPane(context.projectId, {
         conversationId,
@@ -300,11 +304,9 @@ export function NewTerminalModal() {
         runtimeProfile: defaultRuntimeProfile,
         useRouter9: routingAvailable && useRouter9,
         claudeConfigDir: !isShellAgentType(type) && selectedAccountDir ? selectedAccountDir : undefined,
+        isOrchestrator: orchestrating,
       },
     }
-    // The planner must receive the orchestration MCP config on its first mount. Update the feature
-    // before adding the terminal so no restart is needed.
-    if (orchestrating) enableOrchestratorFeature()
     setPreferences({ lastTerminalCreation: creation })
     const terminal = await createAgentTerminal(context.projectId, { ...creation, gridId })
     if (orchestrating && !workersOnScreen) {
@@ -376,8 +378,7 @@ export function NewTerminalModal() {
 
   const chooseMode = (next: SessionMode) => {
     setMode(next)
-    const allowed =
-      next === 'orchestration' ? plannerAgents : next === 'chat' ? chatAgents : visibleAgents
+    const allowed = next === 'chat' ? chatAgents : visibleAgents
     if (!allowed.some((agent) => agent.type === type)) {
       setType(allowed[0]?.type ?? defaultType)
       setSelectedAccountDir('')
@@ -411,13 +412,7 @@ export function NewTerminalModal() {
       description: t('term.openAsTerminalDesc'),
       icon: <SquareTerminal size={15} />,
     },
-    {
-      value: 'orchestration',
-      title: t('term.openAsOrchestration'),
-      description: t('term.openAsOrchestrationDesc'),
-      icon: <Workflow size={15} />,
-    },
-  ].filter((option) => option.value !== 'orchestration' || canOrchestrate)
+  ]
   const modeMeta = {
     chat: {
       icon: <MessageSquare size={15} />,
@@ -429,13 +424,8 @@ export function NewTerminalModal() {
       title: 'term.openAsTerminal',
       side: 'term.openAsTerminalSide',
     },
-    orchestration: {
-      icon: <Workflow size={15} />,
-      title: 'term.openAsOrchestration',
-      side: 'term.openAsOrchestrationSide',
-    },
   } as const
-  const currentMode = modeMeta[chatting ? 'chat' : orchestrating ? 'orchestration' : 'terminal']
+  const currentMode = modeMeta[chatting ? 'chat' : 'terminal']
   const showUnrestricted = chatting || Boolean(resolveUnrestrictedFlag(type))
   const unrestrictedTitle = chatting ? t('chatMode.mode.bypass') : t('term.unrestricted')
   const unrestrictedHint = chatting
@@ -512,7 +502,7 @@ export function NewTerminalModal() {
       width={500}
       footer={
         <>
-          {orchestrating ? (
+          {orchestrating && !chatting ? (
             <button
               type="button"
               role="switch"
@@ -552,10 +542,12 @@ export function NewTerminalModal() {
             onClick={guarded.submit}
             disabled={!context?.projectId || guarded.pending}
           >
-            {orchestrating
-              ? t('term.createOrchestration')
-              : chatting
-                ? t('term.openChat')
+            {chatting
+              ? orchestrating
+                ? t('term.openOrchestratorChat')
+                : t('term.openChat')
+              : orchestrating
+                ? t('term.openOrchestratorAgent', { agent: selectedAgent.label })
                 : t('term.openAgent', { agent: selectedAgent.label })}
             <span className={styles.shortcut}>Ctrl+↵</span>
           </Button>
@@ -670,6 +662,36 @@ export function NewTerminalModal() {
                     : t('term.accountNotConnected'))
                 }
               />
+            </div>
+          ) : null}
+
+          {showOrchestratorSwitch ? (
+            <div className={styles.field}>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={isOrchestrator}
+                className={`${styles.permissionToggle} ${isOrchestrator ? `${styles.permissionToggleActive} ${styles.orchestratorToggleActive}` : ''}`}
+                onClick={() => setIsOrchestrator((prev) => !prev)}
+              >
+                <span className={styles.permissionToggleIcon}>
+                  <Workflow size={15} />
+                </span>
+                <span className={styles.permissionToggleCopy}>
+                  <span className={styles.permissionToggleTitle}>
+                    {t('term.orchestratorToggle')}
+                  </span>
+                  <span className={styles.permissionToggleDescription}>
+                    {chatting
+                      ? t('term.orchestratorToggleChatDesc')
+                      : t('term.orchestratorToggleTerminalDesc')}
+                  </span>
+                </span>
+                <span
+                  className={`${styles.switchTrack} ${isOrchestrator ? `${styles.switchTrackOn} ${styles.orchestratorSwitchTrackOn}` : ''}`}
+                  aria-hidden="true"
+                />
+              </button>
             </div>
           ) : null}
 

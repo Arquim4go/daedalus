@@ -54,6 +54,27 @@ export async function startOrchestrationOn({
     // Same as starting a planner from the new-terminal dialog: the feature has to be on for the
     // launch to include the orchestrator tools. Only after the user agreed to go ahead.
     enableOrchestratorFeature()
+    useProjectsStore.setState((state) => ({
+      projects: state.projects.map((entry) =>
+        entry.id === projectId
+          ? {
+              ...entry,
+              terminals: entry.terminals.map((term) =>
+                term.id === terminalId
+                  ? {
+                      ...term,
+                      tabs: term.tabs.map((tab) =>
+                        (tab.ptyId ?? tab.id) === ptyId || tab.id === term.activeTabId
+                          ? { ...tab, isOrchestrator: true }
+                          : tab,
+                      ),
+                    }
+                  : term,
+              ),
+            }
+          : entry,
+      ),
+    }))
     if (needsRestart) {
       if (!(await restart())) return 'failed'
       if (!(await waitForOrchestratorTools(ptyId, TOOLS_TIMEOUT_MS))) return 'failed'

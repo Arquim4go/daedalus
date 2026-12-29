@@ -38,7 +38,13 @@ export function chatTerminalActions({
     const created = projectsState.createTerminal(conv.projectId, {
       name: conv.title.slice(0, TERMINAL_NAME_CHARS),
       cwd: conv.cwd,
-      firstTab: { type: conv.agent, cwd: conv.cwd, initialInput },
+      firstTab: {
+        type: conv.agent,
+        cwd: conv.cwd,
+        initialInput,
+        claudeConfigDir: conv.claudeConfigDir,
+        isOrchestrator: conv.isOrchestrator,
+      },
     })
     projectsState.setSubTabSessionId(
       conv.projectId,
