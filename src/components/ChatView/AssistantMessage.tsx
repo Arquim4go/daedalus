@@ -234,4 +234,16 @@ export const AssistantMessage = memo(function AssistantMessage({
       ) : null}
     </div>
   )
-})
+}, (prev, next) =>
+  prev.message === next.message &&
+  prev.live === next.live &&
+  prev.isLast === next.isLast &&
+  prev.onRetry === next.onRetry &&
+  prev.onSignIn === next.onSignIn &&
+  prev.conv.id === next.conv.id &&
+  prev.conv.agent === next.conv.agent &&
+  prev.conv.cwd === next.conv.cwd &&
+  prev.conv.model === next.conv.model &&
+  prev.conv.resolvedModel === next.conv.resolvedModel &&
+  prev.conv.offers === next.conv.offers,
+)

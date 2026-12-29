@@ -42,6 +42,96 @@ export function isolatedAccountEnv(
   }
 }
 
+const ACCOUNT_POLL_MS = 20_000
+
+type AgentAccountsCacheEntry = {
+  value: AgentAccountsInfo
+  json: string
+  inflight: Promise<void> | null
+  extraDirs: string[]
+  listeners: Set<() => void>
+}
+
+type ForAgentCacheEntry = {
+  value: ClaudeAccountEntry[]
+  json: string
+  inflight: Promise<void> | null
+  agentId: string
+  extraDirs: string[]
+  listeners: Set<() => void>
+}
+
+const agentAccountsCache = new Map<string, AgentAccountsCacheEntry>()
+const forAgentCache = new Map<string, ForAgentCacheEntry>()
+let sharedPollTimer: number | null = null
+
+function totalAccountListeners(): number {
+  let count = 0
+  for (const entry of agentAccountsCache.values()) count += entry.listeners.size
+  for (const entry of forAgentCache.values()) count += entry.listeners.size
+  return count
+}
+
+function refreshAgentAccountsEntry(entry: AgentAccountsCacheEntry): Promise<void> {
+  if (!isTauri()) return Promise.resolve()
+  if (entry.inflight) return entry.inflight
+  entry.inflight = listAgentAccounts(entry.extraDirs)
+    .then((res) => {
+      if (!res) return
+      const nextJson = JSON.stringify(res)
+      if (nextJson !== entry.json) {
+        entry.json = nextJson
+        entry.value = res
+        for (const listener of entry.listeners) listener()
+      }
+    })
+    .catch(() => {})
+    .finally(() => {
+      entry.inflight = null
+    })
+  return entry.inflight
+}
+
+function refreshForAgentEntry(entry: ForAgentCacheEntry): Promise<void> {
+  if (!isTauri() || !entry.agentId || entry.agentId === 'shell') return Promise.resolve()
+  if (entry.inflight) return entry.inflight
+  entry.inflight = listAccountsForAgent(entry.agentId, entry.extraDirs)
+    .then((res) => {
+      if (!Array.isArray(res)) return
+      const nextJson = JSON.stringify(res)
+      if (nextJson !== entry.json) {
+        entry.json = nextJson
+        entry.value = res
+        for (const listener of entry.listeners) listener()
+      }
+    })
+    .catch(() => {})
+    .finally(() => {
+      entry.inflight = null
+    })
+  return entry.inflight
+}
+
+function syncSharedPollTimer(): void {
+  if (typeof window === 'undefined' || !isTauri()) return
+  if (totalAccountListeners() > 0) {
+    if (sharedPollTimer === null) {
+      sharedPollTimer = window.setInterval(() => {
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+        for (const entry of agentAccountsCache.values()) {
+          if (entry.listeners.size > 0) void refreshAgentAccountsEntry(entry)
+        }
+        for (const entry of forAgentCache.values()) {
+          if (entry.listeners.size > 0) void refreshForAgentEntry(entry)
+        }
+      }, ACCOUNT_POLL_MS)
+    }
+  } else if (sharedPollTimer !== null) {
+    window.clearInterval(sharedPollTimer)
+    sharedPollTimer = null
+  }
+}
+
 export function useAccountsForAgent(
   agentId: string,
   refreshKey?: unknown,
@@ -50,8 +140,7 @@ export function useAccountsForAgent(
   reload: () => void
 } {
   const customAgents = useProjectsStore((state) => state.preferences.customAgents)
-  const [accounts, setAccounts] = useState<ClaudeAccountEntry[]>([])
-  const [nonce, setNonce] = useState(0)
+  const [, setTick] = useState(0)
 
   const extraDirs = useMemo(
     () =>
@@ -62,33 +151,45 @@ export function useAccountsForAgent(
     [agentId, customAgents],
   )
 
-  const dirsKey = useMemo(() => extraDirs.join('|'), [extraDirs])
-  const reload = useCallback(() => setNonce((n) => n + 1), [])
+  const cacheKey = useMemo(() => `${agentId}::${extraDirs.join('|')}`, [agentId, extraDirs])
+
+  const getEntry = useCallback((): ForAgentCacheEntry => {
+    let entry = forAgentCache.get(cacheKey)
+    if (!entry) {
+      entry = {
+        value: [],
+        json: '[]',
+        inflight: null,
+        agentId,
+        extraDirs,
+        listeners: new Set(),
+      }
+      forAgentCache.set(cacheKey, entry)
+    } else {
+      entry.agentId = agentId
+      entry.extraDirs = extraDirs
+    }
+    return entry
+  }, [agentId, cacheKey, extraDirs])
+
+  const reload = useCallback(() => {
+    void refreshForAgentEntry(getEntry())
+  }, [getEntry])
 
   useEffect(() => {
-    if (!isTauri() || !agentId || agentId === 'shell') {
-      setAccounts([])
-      return
-    }
-    let cancelled = false
-    listAccountsForAgent(agentId, extraDirs)
-      .then((res) => {
-        if (!cancelled && Array.isArray(res)) setAccounts(res)
-      })
-      .catch(() => {})
+    if (!isTauri() || !agentId || agentId === 'shell') return
+    const entry = getEntry()
+    const listener = () => setTick((n) => n + 1)
+    entry.listeners.add(listener)
+    if (refreshKey === undefined) syncSharedPollTimer()
+    void refreshForAgentEntry(entry)
     return () => {
-      cancelled = true
+      entry.listeners.delete(listener)
+      syncSharedPollTimer()
     }
-  }, [agentId, dirsKey, extraDirs, nonce, refreshKey])
+  }, [agentId, getEntry, refreshKey])
 
-  useEffect(() => {
-    if (!isTauri() || refreshKey !== undefined) return
-    const timer = window.setInterval(() => {
-      setNonce((n) => n + 1)
-    }, 5000)
-    return () => window.clearInterval(timer)
-  }, [refreshKey])
-
+  const accounts = !isTauri() || !agentId || agentId === 'shell' ? [] : getEntry().value
   return { accounts, reload }
 }
 
@@ -98,8 +199,7 @@ export function useAgentAccounts(refreshKey?: unknown): {
   reload: () => void
 } {
   const customAgents = useProjectsStore((state) => state.preferences.customAgents)
-  const [info, setInfo] = useState<AgentAccountsInfo>(EMPTY_INFO)
-  const [nonce, setNonce] = useState(0)
+  const [, setTick] = useState(0)
 
   const extraClaudeDirs = useMemo(
     () =>
@@ -111,29 +211,42 @@ export function useAgentAccounts(refreshKey?: unknown): {
   )
 
   const dirsKey = useMemo(() => extraClaudeDirs.join('|'), [extraClaudeDirs])
-  const reload = useCallback(() => setNonce((n) => n + 1), [])
+
+  const getEntry = useCallback((): AgentAccountsCacheEntry => {
+    let entry = agentAccountsCache.get(dirsKey)
+    if (!entry) {
+      entry = {
+        value: EMPTY_INFO,
+        json: JSON.stringify(EMPTY_INFO),
+        inflight: null,
+        extraDirs: extraClaudeDirs,
+        listeners: new Set(),
+      }
+      agentAccountsCache.set(dirsKey, entry)
+    } else {
+      entry.extraDirs = extraClaudeDirs
+    }
+    return entry
+  }, [dirsKey, extraClaudeDirs])
+
+  const reload = useCallback(() => {
+    void refreshAgentAccountsEntry(getEntry())
+  }, [getEntry])
 
   useEffect(() => {
     if (!isTauri()) return
-    let cancelled = false
-    listAgentAccounts(extraClaudeDirs)
-      .then((res) => {
-        if (!cancelled && res) setInfo(res)
-      })
-      .catch(() => {})
+    const entry = getEntry()
+    const listener = () => setTick((n) => n + 1)
+    entry.listeners.add(listener)
+    if (refreshKey === undefined) syncSharedPollTimer()
+    void refreshAgentAccountsEntry(entry)
     return () => {
-      cancelled = true
+      entry.listeners.delete(listener)
+      syncSharedPollTimer()
     }
-  }, [dirsKey, extraClaudeDirs, nonce, refreshKey])
+  }, [getEntry, refreshKey])
 
-  useEffect(() => {
-    if (!isTauri() || refreshKey !== undefined) return
-    const timer = window.setInterval(() => {
-      setNonce((n) => n + 1)
-    }, 5000)
-    return () => window.clearInterval(timer)
-  }, [refreshKey])
-
+  const info = isTauri() ? getEntry().value : EMPTY_INFO
   return {
     claudeAccounts: info.claudeAccounts,
     codexEmail: info.codexEmail,

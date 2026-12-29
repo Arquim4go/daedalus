@@ -1,4 +1,4 @@
-import { Smartphone, Wifi, WifiOff } from 'lucide-react'
+import { Loader2, Smartphone, Wifi, WifiOff } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 
 import { useT } from '../../../lib/i18n'
@@ -135,7 +135,13 @@ export function RemoteControlModal() {
         </span>
         <div>
           <h3>{enabled ? t('remote.enabled') : t('remote.disabled')}</h3>
-          <p>{enabled ? t('remote.description') : t('remote.disabledDescription')}</p>
+          <p>
+            {enabled
+              ? t(
+                  info?.reach_mode === 'tunnel' ? 'remote.descriptionTunnel' : 'remote.description',
+                )
+              : t('remote.disabledDescription')}
+          </p>
         </div>
         <span className={`${styles.status} ${enabled ? styles.statusOn : styles.statusOff}`}>
           <span className={styles.statusDot} />
@@ -170,6 +176,33 @@ export function RemoteControlModal() {
                   pairingUrl={info.pairing_url}
                   expiresIn={info.pairing_expires_in}
                 />
+              ) : pairingOpen && info?.reach_mode === 'tunnel' ? (
+                <section className={styles.qrCard}>
+                  {info.tunnel_state === 'error' ? (
+                    <>
+                      <span className={styles.scanHint}>
+                        {info.tunnel_error ?? t('remote.tunnelStartingHint')}
+                      </span>
+                      <Button
+                        variant="primary"
+                        type="button"
+                        onClick={() => void run(openRemoteControlPairing)}
+                        disabled={busy}
+                      >
+                        {t('remote.tunnelRetryAction')}
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      <Loader2 size={24} className={styles.tunnelSpinner} />
+                      <span className={styles.scanHint}>
+                        {info.tunnel_state === 'verifying'
+                          ? t('remote.tunnelVerifyingHint')
+                          : t('remote.tunnelStartingHint')}
+                      </span>
+                    </>
+                  )}
+                </section>
               ) : (
                 <section className={styles.qrCard}>
                   <span className={styles.scanHint}>{t('remote.pairingClosedHint')}</span>
@@ -213,7 +246,11 @@ export function RemoteControlModal() {
       <p className={styles.hint}>{t('remote.hint')}</p>
       <p className={styles.securityNote}>
         {t(
-          info?.reach_mode === 'tailscale' ? 'remote.securityNoteTailscale' : 'remote.securityNote',
+          info?.reach_mode === 'tailscale'
+            ? 'remote.securityNoteTailscale'
+            : info?.reach_mode === 'tunnel'
+              ? 'remote.securityNoteTunnel'
+              : 'remote.securityNote',
         )}
       </p>
 

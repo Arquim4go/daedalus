@@ -539,6 +539,17 @@ export const en = {
   'remote.pairingCountdown': 'This QR code expires in {seconds}s.',
   'remote.pairingOpenAction': 'Open pairing window',
   'remote.pairingClose': 'Close window',
+  'remote.tunnelStartingHint':
+    'Starting secure Cloudflare Tunnel… the QR code will appear in a few seconds.',
+  'remote.tunnelVerifyingHint':
+    'Propagating Cloudflare Tunnel DNS… the QR code will appear as soon as the link is reachable worldwide.',
+  'remote.tunnelRetryAction': 'Reconnect tunnel',
+  'remote.descriptionTunnel':
+    'Scan this QR code from your phone on any network (Wi-Fi or 4G/5G) to open Daedalus Remote.',
+  'remote.securityNoteTunnel':
+    'Disabling disconnects every paired device. External traffic is encrypted over HTTPS/TLS via Cloudflare Tunnel.',
+  'remote.copyPairingUrl': 'Copy pairing link',
+  'remote.copiedPairingUrl': 'Link copied',
   'remote.readOnly': 'Read-only',
   'remote.readOnlyHint':
     'When on, paired devices can watch terminal output but can never send a message.',
@@ -2108,6 +2119,9 @@ export const en = {
   'term.openOrchestratorChat': 'Open orchestrator chat',
   'term.openOrchestratorAgent': 'Open {agent} (Orchestrator)',
   'term.orchestratorBadge': 'Orchestrator',
+  'chatMode.olderHidden': '{count} older messages hidden for performance',
+  'chatMode.loadOlderMessages': 'Load +{count} older',
+  'chatMode.loadAllMessages': 'Show all',
   'term.wslBadgeLabel': 'Running inside WSL · {distro}',
   'term.wslPick': 'WSL',
   'term.wslPickTitle': 'Open a folder inside a WSL distro',

@@ -47,6 +47,8 @@ pub struct RemoteInfo {
     pub qr_svg: Option<String>,
     pub http_url: Option<String>,
     pub ws_url: Option<String>,
+    pub tunnel_state: String,
+    pub tunnel_error: Option<String>,
 }
 
 /// Whether this machine has a usable Tailscale address right now, so the
@@ -117,6 +119,9 @@ pub struct RemoteHub {
     use_tailscale: AtomicBool,
     reach_mode: Mutex<String>,
     tunnel_url: Mutex<Option<String>>,
+    tunnel_state: Mutex<String>,
+    tunnel_error: Mutex<Option<String>>,
+    tunnel_run_id: AtomicU64,
     tunnel_child: Mutex<Option<Child>>,
     connections: AtomicUsize,
     sessions: Mutex<Vec<RemoteSession>>,
@@ -147,6 +152,9 @@ impl RemoteHub {
             use_tailscale: AtomicBool::new(false),
             reach_mode: Mutex::new("lan".into()),
             tunnel_url: Mutex::new(None),
+            tunnel_state: Mutex::new("off".into()),
+            tunnel_error: Mutex::new(None),
+            tunnel_run_id: AtomicU64::new(0),
             tunnel_child: Mutex::new(None),
             connections: AtomicUsize::new(0),
             sessions: Mutex::new(Vec::new()),
@@ -263,6 +271,10 @@ impl RemoteHub {
 
     pub(crate) fn is_active(&self, generation: u64) -> bool {
         self.running.load(Ordering::SeqCst) && self.generation.load(Ordering::SeqCst) == generation
+    }
+
+    pub(crate) fn current_generation(&self) -> u64 {
+        self.generation.load(Ordering::SeqCst)
     }
 
     pub(crate) fn lock_lifecycle(&self) -> LockResult<MutexGuard<'_, ()>> {
@@ -423,12 +435,70 @@ impl RemoteHub {
         self.tunnel_url.lock().ok().and_then(|url| url.clone())
     }
 
+    pub(crate) fn tunnel_state(&self) -> String {
+        self.tunnel_state
+            .lock()
+            .map(|s| s.clone())
+            .unwrap_or_else(|_| "off".into())
+    }
+
+    pub(crate) fn tunnel_error(&self) -> Option<String> {
+        self.tunnel_error.lock().ok().and_then(|e| e.clone())
+    }
+
+    pub(crate) fn begin_tunnel_run(&self) -> u64 {
+        self.tunnel_run_id.fetch_add(1, Ordering::SeqCst) + 1
+    }
+
+    pub(crate) fn is_tunnel_run_active(&self, generation: u64, run_id: u64) -> bool {
+        self.is_active(generation)
+            && self.reach_mode() == "tunnel"
+            && self.tunnel_run_id.load(Ordering::SeqCst) == run_id
+    }
+
+    pub(crate) fn set_tunnel_progress(
+        &self,
+        generation: u64,
+        run_id: u64,
+        state: &str,
+        error: Option<String>,
+    ) {
+        if !self.is_tunnel_run_active(generation, run_id) {
+            return;
+        }
+        if state != "ready" {
+            if let Ok(mut slot) = self.tunnel_url.lock() {
+                *slot = None;
+            }
+            if let Ok(mut cache) = self.qr_cache.lock() {
+                *cache = None;
+            }
+        }
+        if let Ok(mut s) = self.tunnel_state.lock() {
+            *s = state.to_string();
+        }
+        if let Ok(mut e) = self.tunnel_error.lock() {
+            *e = error;
+        }
+    }
+
     pub(crate) fn set_tunnel_url(&self, generation: u64, url: String) {
         if !self.is_active(generation) {
             return;
         }
         if let Ok(mut slot) = self.tunnel_url.lock() {
             *slot = Some(url);
+        }
+        if let Ok(mut s) = self.tunnel_state.lock() {
+            *s = "ready".into();
+        }
+        if let Ok(mut e) = self.tunnel_error.lock() {
+            *e = None;
+        }
+        if let Ok(mut until) = self.pairing_until.lock() {
+            if until.is_some() {
+                *until = Some(Instant::now() + Duration::from_secs(PAIRING_WINDOW_SECS));
+            }
         }
         if let Ok(mut cache) = self.qr_cache.lock() {
             *cache = None;
@@ -445,10 +515,21 @@ impl RemoteHub {
         }
     }
 
+    pub(crate) fn kill_current_tunnel_child(&self) {
+        self.set_tunnel_child(None);
+    }
+
     pub(crate) fn stop_tunnel(&self) {
+        self.tunnel_run_id.fetch_add(1, Ordering::SeqCst);
         self.set_tunnel_child(None);
         if let Ok(mut slot) = self.tunnel_url.lock() {
             *slot = None;
+        }
+        if let Ok(mut s) = self.tunnel_state.lock() {
+            *s = "off".into();
+        }
+        if let Ok(mut e) = self.tunnel_error.lock() {
+            *e = None;
         }
         if let Ok(mut cache) = self.qr_cache.lock() {
             *cache = None;
@@ -607,6 +688,16 @@ impl RemoteHub {
         } else {
             None
         };
+        let tunnel_state = if enabled && reach_mode == "tunnel" {
+            self.tunnel_state()
+        } else {
+            "off".into()
+        };
+        let tunnel_error = if enabled && reach_mode == "tunnel" {
+            self.tunnel_error()
+        } else {
+            None
+        };
         RemoteInfo {
             enabled,
             connected_devices: devices.len(),
@@ -623,6 +714,8 @@ impl RemoteHub {
             qr_svg,
             http_url,
             ws_url,
+            tunnel_state,
+            tunnel_error,
         }
     }
 

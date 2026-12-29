@@ -542,6 +542,7 @@ export function ChatPane({
           elementRef={threadRef}
           conv={conv}
           live={live}
+          expandAll={findOpen}
           onOpenSource={(id) => actions.select(id)}
           onRetry={retryLast}
           onEdit={(text) => {

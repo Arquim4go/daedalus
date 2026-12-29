@@ -552,6 +552,17 @@ export const ptBR: Record<MessageKey, string> = {
   'remote.pairingCountdown': 'Este QR code expira em {seconds}s.',
   'remote.pairingOpenAction': 'Abrir janela de pareamento',
   'remote.pairingClose': 'Fechar janela',
+  'remote.tunnelStartingHint':
+    'Iniciando túnel seguro Cloudflare… o QR Code aparecerá em alguns segundos.',
+  'remote.tunnelVerifyingHint':
+    'Verificando propagação DNS do túnel Cloudflare… o QR Code será exibido assim que o link estiver acessível na internet.',
+  'remote.tunnelRetryAction': 'Reconectar túnel',
+  'remote.descriptionTunnel':
+    'Escaneie este QR code com seu celular em qualquer rede (Wi-Fi ou 4G/5G) para abrir o Daedalus Remote.',
+  'remote.securityNoteTunnel':
+    'Desligar desconecta todos os dispositivos pareados. O tráfego externo passa criptografado via HTTPS/TLS pelo Cloudflare Tunnel.',
+  'remote.copyPairingUrl': 'Copiar link de pareamento',
+  'remote.copiedPairingUrl': 'Link copiado',
   'remote.readOnly': 'Somente leitura',
   'remote.readOnlyHint':
     'Quando ligado, dispositivos pareados só veem a saída do terminal — nunca conseguem enviar mensagem.',
@@ -2142,6 +2153,9 @@ export const ptBR: Record<MessageKey, string> = {
   'term.openOrchestratorChat': 'Abrir chat orquestrador',
   'term.openOrchestratorAgent': 'Abrir {agent} (Orquestrador)',
   'term.orchestratorBadge': 'Orquestrador',
+  'chatMode.olderHidden': '{count} mensagens antigas ocultadas para melhorar o desempenho',
+  'chatMode.loadOlderMessages': 'Carregar +{count} anteriores',
+  'chatMode.loadAllMessages': 'Mostrar todas',
   'term.wslBadgeLabel': 'Rodando dentro do WSL · {distro}',
   'term.wslPick': 'WSL',
   'term.wslPickTitle': 'Abrir uma pasta dentro de uma distro WSL',

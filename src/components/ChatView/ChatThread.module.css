@@ -51,6 +51,35 @@
   min-width: 0;
 }
 
+.olderBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px dashed var(--border-soft);
+  border-radius: 10px;
+  background: var(--bg-sunken);
+  color: var(--fg-muted);
+  font-size: 12px;
+}
+
+.olderBar button {
+  padding: 4px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  background: var(--bg-elevated);
+  color: var(--fg);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.olderBar button:hover {
+  background: var(--panel-hover);
+}
+
 .aiHead {
   display: flex;
   align-items: center;

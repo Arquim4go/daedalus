@@ -63,11 +63,22 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
+  min-height: 150px;
   gap: 0.6rem;
-  padding: 0.75rem;
+  padding: 0.9rem 0.75rem;
   border: 1px solid var(--border-soft);
   border-radius: 14px;
   background: var(--surface-raised);
+}
+.tunnelSpinner {
+  color: var(--accent);
+  animation: tunnelSpin 0.95s linear infinite;
+}
+@keyframes tunnelSpin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 .scanHint {
   color: var(--fg-muted);

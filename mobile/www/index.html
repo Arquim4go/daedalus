@@ -236,7 +236,34 @@
         scannerBox.classList.remove('active')
       }
 
-      function connectTo(raw) {
+      let connectingBusy = false
+
+      function setButtonsDisabled(disabled) {
+        scanBtn.disabled = disabled
+        connectBtn.disabled = disabled
+        reconnectBtn.disabled = disabled
+      }
+
+      async function probeHostReachable(origin) {
+        const controller = new AbortController()
+        const timer = setTimeout(() => controller.abort(), 4500)
+        try {
+          await fetch(`${origin}/appearance.json?_t=${Date.now()}`, {
+            method: 'GET',
+            mode: 'no-cors',
+            cache: 'no-store',
+            signal: controller.signal,
+          })
+          return true
+        } catch {
+          return false
+        } finally {
+          clearTimeout(timer)
+        }
+      }
+
+      async function connectTo(raw) {
+        if (connectingBusy) return
         const cleaned = (raw || '').trim()
         if (!isSafeUrl(cleaned)) {
           showError('Informe uma URL https:// válida (ou IP local http://).')
@@ -244,13 +271,45 @@
         }
         clearError()
         stopScanner()
+        let parsed
         try {
-          const parsed = new URL(cleaned)
+          parsed = new URL(cleaned)
+        } catch {
+          window.location.href = cleaned
+          return
+        }
+
+        connectingBusy = true
+        setButtonsDisabled(true)
+        const originalText = connectBtn.textContent
+        try {
+          let reachable = false
+          for (let attempt = 1; attempt <= 8; attempt += 1) {
+            connectBtn.textContent =
+              attempt === 1
+                ? 'Conectando ao túnel...'
+                : `Aguardando DNS do túnel (${attempt}/8)...`
+            if (await probeHostReachable(parsed.origin)) {
+              reachable = true
+              break
+            }
+            if (attempt < 8) {
+              await new Promise((r) => setTimeout(r, 1500))
+            }
+          }
+          if (!reachable) {
+            showError(
+              'Não foi possível acessar este endereço. Se o túnel no PC foi reiniciado, escaneie o novo QR Code exibido no Daedalus do PC.',
+            )
+            return
+          }
           localStorage.setItem(LAST_URL_KEY, parsed.origin)
           parsed.searchParams.set('app', '1')
           window.location.href = parsed.toString()
-        } catch {
-          window.location.href = cleaned
+        } finally {
+          connectingBusy = false
+          connectBtn.textContent = originalText
+          setButtonsDisabled(false)
         }
       }
 

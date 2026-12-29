@@ -1,5 +1,5 @@
-import { ArrowDown, Check, Copy, Pencil, Undo2 } from 'lucide-react'
-import { memo, type MutableRefObject, useCallback, useState } from 'react'
+import { ArrowDown, Check, Copy, History, Pencil, Undo2 } from 'lucide-react'
+import { memo, type MutableRefObject, useCallback, useEffect, useState } from 'react'
 
 import { agentMessageBefore, isShellMessage } from '../../lib/chat/chatShell'
 import { type ChatLive, IDLE_LIVE } from '../../lib/chat/chatStream'
@@ -55,10 +55,13 @@ function canRewind(conv: ChatConversation, index: number, busy: boolean): boolea
   return previous.role === 'assistant' && Boolean(previous.lastUuid) && Boolean(conv.sessionId)
 }
 
+const VISIBLE_MESSAGES_STEP = 60
+
 export const ChatThread = memo(function ChatThread({
   elementRef,
   conv,
   live,
+  expandAll = false,
   onOpenSource,
   onRetry,
   onEdit,
@@ -68,6 +71,7 @@ export const ChatThread = memo(function ChatThread({
   elementRef?: MutableRefObject<HTMLElement | null>
   conv: ChatConversation
   live: ChatLive
+  expandAll?: boolean
   onOpenSource: (id: string) => void
   onRetry: () => void
   onEdit: (text: string) => void
@@ -78,6 +82,18 @@ export const ChatThread = memo(function ChatThread({
   const stick = useStickToBottom(conv.id, lastPromptId(conv))
   const { setScrollElement } = stick
   const [scroller, setScroller] = useState<HTMLElement | null>(null)
+  const [visibleLimit, setVisibleLimit] = useState(VISIBLE_MESSAGES_STEP)
+
+  useEffect(() => {
+    setVisibleLimit(VISIBLE_MESSAGES_STEP)
+  }, [conv.id])
+
+  const totalMessages = conv.messages.length
+  const startIndex = expandAll ? 0 : Math.max(0, totalMessages - visibleLimit)
+  const hiddenCount = startIndex
+  const visibleMessages =
+    startIndex > 0 ? conv.messages.slice(startIndex) : conv.messages
+
   const attachThread = useCallback(
     (element: HTMLElement | null) => {
       setScrollElement(element)
@@ -104,12 +120,34 @@ export const ChatThread = memo(function ChatThread({
               </button>
             </div>
           ) : null}
-          {conv.messages.map((message, index) =>
-            isShellMessage(message) ? (
+          {hiddenCount > 0 ? (
+            <div className={styles.olderBar}>
+              <History size={13} />
+              <span>
+                {t('chatMode.olderHidden', { count: String(hiddenCount) })}
+              </span>
+              <button
+                type="button"
+                onClick={() => setVisibleLimit((prev) => prev + VISIBLE_MESSAGES_STEP)}
+              >
+                {t('chatMode.loadOlderMessages', {
+                  count: String(Math.min(VISIBLE_MESSAGES_STEP, hiddenCount)),
+                })}
+              </button>
+              {hiddenCount > VISIBLE_MESSAGES_STEP ? (
+                <button type="button" onClick={() => setVisibleLimit(totalMessages)}>
+                  {t('chatMode.loadAllMessages')}
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+          {visibleMessages.map((message, relIndex) => {
+            const index = startIndex + relIndex
+            return isShellMessage(message) ? (
               <ChatShellMessage
                 key={message.id}
                 message={message}
-                running={live.busy && index === conv.messages.length - 1}
+                running={live.busy && index === totalMessages - 1}
                 onEdit={onEdit}
               />
             ) : message.role === 'user' ? (
@@ -157,13 +195,13 @@ export const ChatThread = memo(function ChatThread({
                 key={message.id}
                 message={message}
                 conv={conv}
-                live={index === conv.messages.length - 1 ? live : IDLE_LIVE}
-                isLast={index === conv.messages.length - 1}
-                onRetry={index === conv.messages.length - 1 ? onRetry : undefined}
+                live={index === totalMessages - 1 ? live : IDLE_LIVE}
+                isLast={index === totalMessages - 1}
+                onRetry={index === totalMessages - 1 ? onRetry : undefined}
                 onSignIn={message.error ? onSignIn : undefined}
               />
-            ),
-          )}
+            )
+          })}
         </div>
         <ChatThreadEmpty conv={conv} busy={live.busy} />
         {stick.away ? (

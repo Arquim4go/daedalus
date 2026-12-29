@@ -29,6 +29,16 @@ pub fn remote_control_open_pairing() -> RemoteInfo {
     if remote.enabled() {
         remote.refresh_host();
         remote.open_pairing_window();
+        if remote.reach_mode() == "tunnel" {
+            let state = remote.tunnel_state();
+            if (state == "off" || state == "error") && remote.http_port() != 0 {
+                let _ = super::tunnel::start_tunnel(
+                    remote.http_port(),
+                    Arc::clone(&remote),
+                    remote.current_generation(),
+                );
+            }
+        }
     }
     remote.info()
 }

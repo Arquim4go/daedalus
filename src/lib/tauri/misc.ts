@@ -27,6 +27,8 @@ export type RemoteControlInfo = {
   qr_svg: string | null
   http_url: string | null
   ws_url: string | null
+  tunnel_state?: 'off' | 'starting' | 'verifying' | 'ready' | 'error'
+  tunnel_error?: string | null
 }
 
 export async function remoteControlInfo(): Promise<RemoteControlInfo> {
