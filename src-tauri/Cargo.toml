@@ -120,9 +120,9 @@ panic = "unwind"
 
 [profile.release]
 panic = "abort"
-codegen-units = 1
+codegen-units = 16
 debug = false
 incremental = false
-lto = true
+lto = "thin"
 opt-level = "s"
 strip = true

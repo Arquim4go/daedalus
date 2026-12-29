@@ -63,7 +63,7 @@ public class MainActivity extends BridgeActivity {
             webView.setBackgroundColor(BG_DARK);
             String ua = webView.getSettings().getUserAgentString();
             if (ua != null && !ua.contains("DaedalusMobileApp")) {
-                webView.getSettings().setUserAgentString(ua + " DaedalusMobileApp/1.1");
+                webView.getSettings().setUserAgentString("DaedalusMobileApp/1.2 (Android; Mobile)");
             }
         }
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)

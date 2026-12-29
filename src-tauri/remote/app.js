@@ -734,9 +734,66 @@ function disposeTerminal() {
   pendingWrites = []
 }
 
+let xtermLoadPromise = null
+
+function loadScriptOnce(src) {
+  return new Promise((resolve, reject) => {
+    const existing = document.querySelector(`script[src="${src}"]`)
+    if (existing) {
+      if (existing.dataset.loaded === '1') {
+        resolve()
+        return
+      }
+      existing.addEventListener('load', () => resolve(), { once: true })
+      existing.addEventListener('error', () => reject(new Error(`Failed to load ${src}`)), {
+        once: true,
+      })
+      return
+    }
+    const script = document.createElement('script')
+    script.src = src
+    script.async = true
+    script.addEventListener(
+      'load',
+      () => {
+        script.dataset.loaded = '1'
+        resolve()
+      },
+      { once: true },
+    )
+    script.addEventListener('error', () => reject(new Error(`Failed to load ${src}`)), {
+      once: true,
+    })
+    document.head.appendChild(script)
+  })
+}
+
+function ensureXtermLoaded() {
+  if (window.Terminal) return Promise.resolve()
+  if (!xtermLoadPromise) {
+    xtermLoadPromise = loadScriptOnce('/vendor/xterm.js')
+      .then(() => loadScriptOnce('/vendor/addon-unicode11.js').catch(() => {}))
+      .catch((err) => {
+        xtermLoadPromise = null
+        throw err
+      })
+  }
+  return xtermLoadPromise
+}
+
 function mountTerminal() {
   const host = document.querySelector('#terminal-host')
-  if (!host || !window.Terminal) return
+  if (!host) return
+  if (!window.Terminal) {
+    void ensureXtermLoaded()
+      .then(() => {
+        if (!terminal && document.querySelector('#terminal-host')) {
+          mountTerminal()
+        }
+      })
+      .catch(() => {})
+    return
+  }
   const instance = new window.Terminal({
     cols: ptySize.cols,
     rows: ptySize.rows,

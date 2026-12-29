@@ -149,10 +149,14 @@ fn handle_http(
     let (head, body) = match read_request(&mut stream) {
         Ok(parsed) => parsed,
         Err(error) => {
+            set_client_accepts_gzip(false);
             let _ = respond(&mut stream, 400, "application/json", r#"{"error":"Bad request"}"#);
             return Err(error);
         }
     };
+    let accepts_gzip = header_value(&head, "accept-encoding")
+        .is_some_and(|val| val.to_ascii_lowercase().contains("gzip"));
+    set_client_accepts_gzip(accepts_gzip);
     let address = if hub.reach_mode() == "tunnel" {
         header_value(&head, "cf-connecting-ip")
             .or_else(|| {

@@ -1,18 +1,62 @@
-import { AppWindow, ArrowUpRight, Copy, ExternalLink, LayoutGrid } from 'lucide-react'
-import { type MouseEvent, type ReactNode, useRef, useState } from 'react'
+import { AppWindow, ArrowUpRight, Copy, ExternalLink, FolderOpen, LayoutGrid } from 'lucide-react'
+import { type MouseEvent, type ReactNode, useContext, useRef, useState } from 'react'
 
 import { useOnClickOutside } from '../../hooks/useOnClickOutside'
 import { useOnEscape } from '../../hooks/useOnEscape'
 import { normalizeBrowserUrl } from '../../lib/browser/browserUrl'
 import { getLocale, translate, useT } from '../../lib/i18n'
-import { openInBrowser, writeClipboardText } from '../../lib/tauri'
+import { openInBrowser, openInFileExplorer, writeClipboardText } from '../../lib/tauri'
 import { useProjectsStore } from '../../stores/projectsStore'
 import { useUiStore } from '../../stores/uiStore'
 import { LinkMenu, type LinkMenuItem } from '../ui/LinkMenu'
 import { type LinkMenuPosition, linkMenuPosition } from '../ui/LinkMenu/linkMenuPosition'
+import { ChatMediaContext } from './chatLightbox'
 import styles from './ChatLink.module.css'
 
 const EXTERNAL_LINK = /^https?:\/\//i
+
+function resolveLocalTarget(rawHref: string, cwd: string): string | null {
+  const trimmed = rawHref.trim()
+  if (!trimmed || EXTERNAL_LINK.test(trimmed) || /^(mailto:|tel:|data:|javascript:|#)/i.test(trimmed)) {
+    return null
+  }
+  let withoutAnchor = trimmed.split('#')[0]?.split('?')[0] ?? trimmed
+  if (/^file:\/\//i.test(withoutAnchor)) {
+    withoutAnchor = withoutAnchor.replace(/^file:\/\/\/?/i, '')
+    if (!/^[A-Za-z]:[\\/]/.test(withoutAnchor) && !withoutAnchor.startsWith('/')) {
+      withoutAnchor = `/${withoutAnchor}`
+    }
+  }
+  let decoded = withoutAnchor
+  try {
+    decoded = decodeURIComponent(withoutAnchor)
+  } catch {
+    // Keep as-is if percent decoding fails on literal % signs.
+  }
+  // Strip `:line:col` suffix on plain file paths (e.g. `D:/repo/src/app.ts:42:10` -> `D:/repo/src/app.ts`).
+  decoded = decoded.replace(/(^|[\\/][^\\/]+):\d+(?::\d+)?$/, '$1')
+  if (!decoded) return null
+
+  const isAbsolute =
+    /^[A-Za-z]:[\\/]/.test(decoded) || decoded.startsWith('\\\\') || decoded.startsWith('/')
+  if (isAbsolute) return decoded
+
+  const base = cwd.trim().replace(/[\\/]+$/, '')
+  if (!base) return decoded
+  const rel = decoded.replace(/^\.[\\/]+/, '')
+  return `${base}/${rel}`
+}
+
+async function revealInFolder(targetPath: string): Promise<void> {
+  try {
+    await openInFileExplorer(targetPath)
+  } catch (err) {
+    useUiStore.getState().pushToast({
+      title: translate(getLocale(), 'xterm.toastRevealFolderFail'),
+      body: String(err),
+    })
+  }
+}
 
 async function openExternal(target: string): Promise<void> {
   try {
@@ -50,6 +94,7 @@ type ChatLinkProps = { href?: string; children: ReactNode }
 
 export function ChatLink({ href, children }: ChatLinkProps): ReactNode {
   const t = useT()
+  const { cwd } = useContext(ChatMediaContext)
   const projectId = useProjectsStore((s) => s.activeProjectId)
   const [menu, setMenu] = useState<LinkMenuPosition | null>(null)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -59,12 +104,17 @@ export function ChatLink({ href, children }: ChatLinkProps): ReactNode {
 
   if (!href) return <span>{children}</span>
   const external = EXTERNAL_LINK.test(href)
+  const localTarget = external ? null : resolveLocalTarget(href, cwd)
 
   const onClick = (event: MouseEvent<HTMLAnchorElement>) => {
     event.preventDefault()
     event.stopPropagation()
     if (external && (event.ctrlKey || event.metaKey)) {
       void openExternal(href)
+      return
+    }
+    if (localTarget && (event.ctrlKey || event.metaKey)) {
+      void revealInFolder(localTarget)
       return
     }
     setMenu(menu ? null : linkMenuPosition(event.currentTarget.getBoundingClientRect()))
@@ -99,19 +149,27 @@ export function ChatLink({ href, children }: ChatLinkProps): ReactNode {
     id: 'copy',
     icon: <Copy size={15} />,
     label: t('xterm.copy'),
-    onSelect: () => void copyTarget(href),
+    onSelect: () => void copyTarget(localTarget ?? href),
   })
+  if (localTarget) {
+    items.push({
+      id: 'reveal',
+      icon: <FolderOpen size={15} />,
+      label: t('xterm.revealInFolder'),
+      onSelect: () => void revealInFolder(localTarget),
+    })
+  }
 
   return (
     <>
-      <a href={href} className={styles.link} title={href} onClick={onClick}>
+      <a href={href} className={styles.link} title={localTarget ?? href} onClick={onClick}>
         {children}
         {external ? <ArrowUpRight size={12} className={styles.icon} aria-hidden /> : null}
       </a>
       {menu ? (
         <LinkMenu
           ref={menuRef}
-          text={href}
+          text={localTarget ?? href}
           position={menu}
           items={items}
           label={t('xterm.linkMenu')}

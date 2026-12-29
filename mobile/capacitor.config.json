@@ -7,6 +7,9 @@
     "cleartext": true,
     "allowNavigation": [
       "*.trycloudflare.com",
+      "*.pinggy.net",
+      "*.pinggy.link",
+      "*.pinggy-free.link",
       "*.lhr.life",
       "192.168.*",
       "10.*",

@@ -1780,6 +1780,8 @@ export const zhCN: Partial<Record<MessageKey, string>> = {
   'chatMode.olderHidden': '为提升性能已折叠 {count} 条较早消息',
   'chatMode.loadOlderMessages': '加载前 {count} 条',
   'chatMode.loadAllMessages': '显示全部',
+  'xterm.revealInFolder': '在文件夹中显示',
+  'xterm.toastRevealFolderFail': '无法打开文件夹',
   'term.wslBadgeLabel': '在 WSL 中运行 · {distro}',
   'term.wslPick': 'WSL',
   'term.wslPickTitle': '打开 WSL 发行版中的文件夹',

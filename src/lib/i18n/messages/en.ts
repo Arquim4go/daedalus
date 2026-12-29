@@ -2122,6 +2122,8 @@ export const en = {
   'chatMode.olderHidden': '{count} older messages hidden for performance',
   'chatMode.loadOlderMessages': 'Load +{count} older',
   'chatMode.loadAllMessages': 'Show all',
+  'xterm.revealInFolder': 'Show in folder',
+  'xterm.toastRevealFolderFail': 'Could not open folder',
   'term.wslBadgeLabel': 'Running inside WSL · {distro}',
   'term.wslPick': 'WSL',
   'term.wslPickTitle': 'Open a folder inside a WSL distro',

@@ -1,4 +1,29 @@
+use std::cell::Cell;
+use std::io::Write as _;
+
+use flate2::{write::GzEncoder, Compression};
+
 use super::*;
+
+thread_local! {
+    static CLIENT_ACCEPTS_GZIP: Cell<bool> = const { Cell::new(false) };
+}
+
+pub(super) fn set_client_accepts_gzip(accepts: bool) {
+    CLIENT_ACCEPTS_GZIP.with(|cell| cell.set(accepts));
+}
+
+fn should_gzip(content_type: &str, len: usize) -> bool {
+    if len < 512 || !CLIENT_ACCEPTS_GZIP.with(Cell::get) {
+        return false;
+    }
+    let ct = content_type.to_ascii_lowercase();
+    ct.starts_with("text/")
+        || ct.starts_with("application/javascript")
+        || ct.starts_with("application/json")
+        || ct.starts_with("application/manifest+json")
+        || ct.starts_with("image/svg+xml")
+}
 
 pub(super) fn read_request(stream: &mut TcpStream) -> Result<(String, Vec<u8>), String> {
     let mut raw: Vec<u8> = Vec::with_capacity(8 * 1024);
@@ -177,10 +202,25 @@ fn respond_bytes_with_limit(
         429 => "Too Many Requests",
         _ => "Error",
     };
-    let response = format!("HTTP/1.1 {status} {reason}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nConnection: close\r\nCache-Control: {cache_control}\r\nReferrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\nContent-Security-Policy: default-src 'self'; connect-src 'self' ws: wss:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; base-uri 'none'; frame-ancestors 'none'\r\n\r\n", body.len());
+    let mut gzipped_buf: Option<Vec<u8>> = None;
+    if should_gzip(content_type, body.len()) {
+        let mut encoder = GzEncoder::new(Vec::with_capacity(body.len() / 3), Compression::fast());
+        if encoder.write_all(body).is_ok() {
+            if let Ok(compressed) = encoder.finish() {
+                if compressed.len() < body.len() {
+                    gzipped_buf = Some(compressed);
+                }
+            }
+        }
+    }
+    let (wire_body, encoding_headers): (&[u8], &str) = match gzipped_buf.as_deref() {
+        Some(compressed) => (compressed, "Content-Encoding: gzip\r\nVary: Accept-Encoding\r\n"),
+        None => (body, ""),
+    };
+    let response = format!("HTTP/1.1 {status} {reason}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\n{encoding_headers}Connection: close\r\nCache-Control: {cache_control}\r\nReferrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\nContent-Security-Policy: default-src 'self'; connect-src 'self' ws: wss:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; base-uri 'none'; frame-ancestors 'none'\r\n\r\n", wire_body.len());
     let write_res = stream
         .write_all(response.as_bytes())
-        .and_then(|_| stream.write_all(body))
+        .and_then(|_| stream.write_all(wire_body))
         .map_err(|e| e.to_string());
     let _ = stream.flush();
     let _ = stream.shutdown(std::net::Shutdown::Write);

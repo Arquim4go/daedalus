@@ -2156,6 +2156,8 @@ export const ptBR: Record<MessageKey, string> = {
   'chatMode.olderHidden': '{count} mensagens antigas ocultadas para melhorar o desempenho',
   'chatMode.loadOlderMessages': 'Carregar +{count} anteriores',
   'chatMode.loadAllMessages': 'Mostrar todas',
+  'xterm.revealInFolder': 'Ir para o arquivo na pasta',
+  'xterm.toastRevealFolderFail': 'Não foi possível abrir a pasta',
   'term.wslBadgeLabel': 'Rodando dentro do WSL · {distro}',
   'term.wslPick': 'WSL',
   'term.wslPickTitle': 'Abrir uma pasta dentro de uma distro WSL',

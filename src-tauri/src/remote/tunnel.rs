@@ -55,6 +55,39 @@ pub(crate) fn find_ssh_cli() -> Option<PathBuf> {
     })
 }
 
+#[cfg(windows)]
+const SSH_KEYGEN_FALLBACK_PATHS: &[&str] = &[r"C:\Windows\System32\OpenSSH\ssh-keygen.exe"];
+
+#[cfg(not(windows))]
+const SSH_KEYGEN_FALLBACK_PATHS: &[&str] = &["/usr/bin/ssh-keygen", "/usr/local/bin/ssh-keygen"];
+
+pub(crate) fn find_ssh_keygen_cli() -> Option<PathBuf> {
+    which::which("ssh-keygen").ok().or_else(|| {
+        SSH_KEYGEN_FALLBACK_PATHS
+            .iter()
+            .map(PathBuf::from)
+            .find(|path| path.is_file())
+    })
+}
+
+fn ensure_tunnel_ssh_key() -> Option<PathBuf> {
+    let key_path = std::env::temp_dir().join("daedalus_remote_tunnel_ed25519");
+    if key_path.is_file() {
+        return Some(key_path);
+    }
+    let keygen = find_ssh_keygen_cli()?;
+    let mut cmd = Command::new(keygen);
+    cmd.args(["-t", "ed25519", "-N", ""])
+        .arg("-f")
+        .arg(&key_path)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    apply_no_window(&mut cmd);
+    let status = cmd.status().ok()?;
+    (status.success() && key_path.is_file()).then_some(key_path)
+}
+
 pub(crate) fn has_any_tunnel_cli() -> bool {
     find_cloudflared_cli().is_some() || find_ssh_cli().is_some()
 }
@@ -63,8 +96,10 @@ pub(crate) fn extract_trycloudflare_url(line: &str) -> Option<String> {
     extract_matching_https_url(line, ".trycloudflare.com")
 }
 
-pub(crate) fn extract_lhr_url(line: &str) -> Option<String> {
-    extract_matching_https_url(line, ".lhr.life")
+pub(crate) fn extract_pinggy_url(line: &str) -> Option<String> {
+    extract_matching_https_url(line, ".free.pinggy.net")
+        .or_else(|| extract_matching_https_url(line, ".pinggy.link"))
+        .or_else(|| extract_matching_https_url(line, ".pinggy-free.link"))
 }
 
 fn extract_matching_https_url(line: &str, domain_suffix: &str) -> Option<String> {
@@ -149,10 +184,13 @@ fn spawn_cloudflared_process(exe: &PathBuf, port: u16) -> Result<Child, String> 
         .map_err(|err| format!("Failed to start cloudflared tunnel: {err}"))
 }
 
-fn spawn_ssh_lhr_process(exe: &PathBuf, port: u16) -> Result<Child, String> {
+fn spawn_ssh_pinggy_process(exe: &PathBuf, port: u16) -> Result<Child, String> {
     let mut cmd = Command::new(exe);
+    cmd.args(["-T", "-p", "443"]);
+    if let Some(key_path) = ensure_tunnel_ssh_key() {
+        cmd.arg("-i").arg(key_path);
+    }
     cmd.args([
-        "-T",
         "-o",
         "StrictHostKeyChecking=no",
         "-o",
@@ -167,16 +205,15 @@ fn spawn_ssh_lhr_process(exe: &PathBuf, port: u16) -> Result<Child, String> {
         "ServerAliveCountMax=3",
         "-o",
         "ExitOnForwardFailure=yes",
-        "-R",
-        &format!("80:127.0.0.1:{port}"),
-        "nokey@localhost.run",
+        &format!("-R0:127.0.0.1:{port}"),
+        "a.pinggy.io",
     ])
     .stdin(Stdio::null())
     .stdout(Stdio::piped())
     .stderr(Stdio::piped());
     apply_no_window(&mut cmd);
     cmd.spawn()
-        .map_err(|err| format!("Failed to start OpenSSH fallback tunnel: {err}"))
+        .map_err(|err| format!("Failed to start high-speed OpenSSH fallback tunnel: {err}"))
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -209,7 +246,7 @@ fn supervise_tunnel(
 
         let spawn_result = match provider {
             Provider::Cloudflared => spawn_cloudflared_process(cf_exe.as_ref().unwrap(), port),
-            Provider::SshWildcard => spawn_ssh_lhr_process(ssh_exe.as_ref().unwrap(), port),
+            Provider::SshWildcard => spawn_ssh_pinggy_process(ssh_exe.as_ref().unwrap(), port),
         };
 
         let mut child = match spawn_result {
@@ -294,14 +331,13 @@ fn supervise_tunnel(
 
         let verified = match provider {
             Provider::Cloudflared => {
-                // Give Cloudflare Quick Tunnel authoritative DNS up to 10s; if Cloudflare's
-                // trycloudflare.com DNS queue is stalled/degraded, fail over immediately to
-                // the instant wildcard DNS SSH tunnel instead of making the user wait forever.
-                let max_wait = if ssh_exe.is_some() { 10 } else { 45 };
+                // Give Cloudflare Quick Tunnel authoritative DNS up to 20s; if Cloudflare's
+                // trycloudflare.com DNS queue is stalled/degraded, fail over to the high-speed
+                // Pinggy port-443 SSH tunnel instead of hanging indefinitely.
+                let max_wait = if ssh_exe.is_some() { 20 } else { 45 };
                 verify_cloudflared_reachable(&url, &hub, generation, run_id, max_wait)
             }
             Provider::SshWildcard => {
-                // Wildcard DNS (*.app.lhr.life) is already propagated globally; just confirm HTTPS 200.
                 verify_https_endpoint(&url, &hub, generation, run_id, 10)
             }
         };
@@ -383,7 +419,7 @@ fn pump_tunnel_output<R: std::io::Read>(
         }
         let extracted = match provider {
             Provider::Cloudflared => extract_trycloudflare_url(&line),
-            Provider::SshWildcard => extract_lhr_url(&line),
+            Provider::SshWildcard => extract_pinggy_url(&line),
         };
         if let Some(url) = extracted {
             if url != last_sent {
@@ -511,6 +547,7 @@ fn verify_https_endpoint(
             if let Ok(resp) = client
                 .get(&probe_url)
                 .header("Cache-Control", "no-cache")
+                .header("User-Agent", "DaedalusTunnelProbe/1.0")
                 .send()
                 .await
             {
@@ -528,7 +565,7 @@ fn verify_https_endpoint(
 
 #[cfg(test)]
 mod tests {
-    use super::{build_dns_a_query, extract_lhr_url, extract_trycloudflare_url};
+    use super::{build_dns_a_query, extract_pinggy_url, extract_trycloudflare_url};
 
     #[test]
     fn extracts_quick_tunnel_url_from_cloudflared_log() {
@@ -548,12 +585,11 @@ mod tests {
     }
 
     #[test]
-    fn extracts_localhost_run_wildcard_url() {
-        let line =
-            "9c7b1213ccbf81.app.lhr.life tunneled with tls termination, https://9c7b1213ccbf81.app.lhr.life";
+    fn extracts_pinggy_high_speed_url() {
+        let line = "https://slxld-181-191-46-122.free.pinggy.net";
         assert_eq!(
-            extract_lhr_url(line).as_deref(),
-            Some("https://9c7b1213ccbf81.app.lhr.life")
+            extract_pinggy_url(line).as_deref(),
+            Some("https://slxld-181-191-46-122.free.pinggy.net")
         );
     }
 
