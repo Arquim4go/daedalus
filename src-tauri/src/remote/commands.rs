@@ -104,7 +104,7 @@ pub fn remote_control_tailscale_status() -> TailscaleStatus {
 pub fn remote_control_tunnel_status() -> super::TunnelStatus {
     let remote = hub();
     super::TunnelStatus {
-        available: super::tunnel::find_cloudflared_cli().is_some(),
+        available: super::tunnel::has_any_tunnel_cli(),
         url: remote.tunnel_url(),
     }
 }

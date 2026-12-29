@@ -63,7 +63,6 @@ pub(crate) fn run_http(
         let Some(guard) = ConnectionGuard::acquire(&hub) else {
             continue;
         };
-        let mut stream = stream;
         let _ = stream.set_nonblocking(false);
         let _ = stream.set_read_timeout(Some(SOCKET_TIMEOUT));
         let _ = stream.set_write_timeout(Some(SOCKET_TIMEOUT));
@@ -156,6 +155,10 @@ fn handle_http(
     };
     let address = if hub.reach_mode() == "tunnel" {
         header_value(&head, "cf-connecting-ip")
+            .or_else(|| {
+                header_value(&head, "x-forwarded-for")
+                    .map(|v| v.split(',').next().unwrap_or(&v).trim().to_string())
+            })
             .filter(|ip| !ip.trim().is_empty())
             .unwrap_or_else(|| peer_addr.clone())
     } else {
