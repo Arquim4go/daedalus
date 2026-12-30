@@ -398,6 +398,9 @@ fn supervise_tunnel(
         }
 
         eprintln!("[remote] tunnel process exited unexpectedly; restarting in 2s...");
+        if cf_exe.is_some() {
+            prefer_ssh = false;
+        }
         hub.set_tunnel_progress(generation, run_id, "starting", None);
         thread::sleep(Duration::from_secs(2));
     }

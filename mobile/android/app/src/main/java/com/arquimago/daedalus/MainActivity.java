@@ -1,13 +1,17 @@
 package com.arquimago.daedalus;
 
 import android.Manifest;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
 import android.view.Window;
 import android.webkit.WebBackForwardList;
 import android.webkit.WebHistoryItem;
+import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import androidx.activity.OnBackPressedCallback;
 import androidx.core.app.ActivityCompat;
@@ -17,13 +21,61 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
+import com.getcapacitor.Bridge;
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.BridgeWebViewClient;
+import java.util.Locale;
 
 public class MainActivity extends BridgeActivity {
     private static final int BG_DARK = Color.parseColor("#0C0C0C");
+    private static final String CUSTOM_USER_AGENT = "DaedalusMobileApp/1.3 (Android; Mobile)";
 
     private static boolean isLauncherUrl(String url) {
         return url != null && (url.startsWith("https://localhost") || url.startsWith("file://"));
+    }
+
+    private static boolean isExternalDownloadUri(Uri uri) {
+        if (uri == null) {
+            return false;
+        }
+        String scheme = uri.getScheme();
+        if (scheme == null) {
+            return false;
+        }
+        String lowerScheme = scheme.toLowerCase(Locale.ROOT);
+        if (!lowerScheme.equals("http") && !lowerScheme.equals("https")) {
+            return !lowerScheme.equals("data")
+                    && !lowerScheme.equals("blob")
+                    && !lowerScheme.equals("about")
+                    && !lowerScheme.equals("javascript")
+                    && !lowerScheme.equals("file");
+        }
+        String host = uri.getHost();
+        String path = uri.getPath();
+        String lowerHost = host != null ? host.toLowerCase(Locale.ROOT) : "";
+        String lowerPath = path != null ? path.toLowerCase(Locale.ROOT) : "";
+        if (lowerPath.endsWith(".apk")) {
+            return true;
+        }
+        return lowerHost.equals("github.com")
+                || lowerHost.endsWith(".github.com")
+                || lowerHost.endsWith(".githubusercontent.com");
+    }
+
+    private boolean handleNavigationOverride(Uri uri) {
+        if (uri == null) {
+            return false;
+        }
+        if (isExternalDownloadUri(uri)) {
+            try {
+                Intent openIntent = new Intent(Intent.ACTION_VIEW, uri);
+                startActivity(openIntent);
+            } catch (ActivityNotFoundException ignored) {
+            }
+            return true;
+        }
+        // Keep ALL remote tunnel & LAN navigations strictly inside the Daedalus WebView.
+        return false;
     }
 
     @Override
@@ -58,13 +110,23 @@ public class MainActivity extends BridgeActivity {
             ViewCompat.requestApplyInsets(contentRoot);
         }
 
-        if (getBridge() != null && getBridge().getWebView() != null) {
-            WebView webView = getBridge().getWebView();
+        Bridge activeBridge = getBridge();
+        if (activeBridge != null && activeBridge.getWebView() != null) {
+            WebView webView = activeBridge.getWebView();
             webView.setBackgroundColor(BG_DARK);
-            String ua = webView.getSettings().getUserAgentString();
-            if (ua != null && !ua.contains("DaedalusMobileApp")) {
-                webView.getSettings().setUserAgentString("DaedalusMobileApp/1.2 (Android; Mobile)");
-            }
+            webView.getSettings().setUserAgentString(CUSTOM_USER_AGENT);
+            activeBridge.setWebViewClient(new BridgeWebViewClient(activeBridge) {
+                @Override
+                public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                    return handleNavigationOverride(request != null ? request.getUrl() : null);
+                }
+
+                @SuppressWarnings("deprecation")
+                @Override
+                public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                    return handleNavigationOverride(url != null ? Uri.parse(url) : null);
+                }
+            });
         }
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
                 != PackageManager.PERMISSION_GRANTED) {

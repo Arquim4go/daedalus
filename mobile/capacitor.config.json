@@ -2,6 +2,10 @@
   "appId": "com.arquimago.daedalus",
   "appName": "Daedalus",
   "webDir": "www",
+  "overrideUserAgent": "DaedalusMobileApp/1.3 (Android; Mobile)",
+  "android": {
+    "overrideUserAgent": "DaedalusMobileApp/1.3 (Android; Mobile)"
+  },
   "server": {
     "androidScheme": "https",
     "cleartext": true,
