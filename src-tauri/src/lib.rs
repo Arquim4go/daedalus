@@ -92,6 +92,148 @@ fn set_window_opacity(window: tauri::WebviewWindow, opacity: f64) -> Result<(), 
     Ok(())
 }
 
+fn percent_decode_media_param(raw: &str) -> String {
+    let bytes = raw.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            if let (Some(a), Some(b)) = (
+                (bytes[i + 1] as char).to_digit(16),
+                (bytes[i + 2] as char).to_digit(16),
+            ) {
+                out.push(((a << 4) | b) as u8);
+                i += 3;
+                continue;
+            }
+        } else if bytes[i] == b'+' {
+            out.push(b' ');
+            i += 1;
+            continue;
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+fn serve_local_media(request: &tauri::http::Request<Vec<u8>>) -> tauri::http::Response<Vec<u8>> {
+    use std::io::{Read, Seek, SeekFrom};
+
+    let empty = |status: u16| {
+        tauri::http::Response::builder()
+            .status(status)
+            .header(tauri::http::header::CACHE_CONTROL, "no-store")
+            .body(Vec::new())
+            .unwrap_or_else(|_| tauri::http::Response::new(Vec::new()))
+    };
+
+    let query = request.uri().query().unwrap_or("");
+    let raw_path = query
+        .split('&')
+        .find_map(|pair| pair.strip_prefix("path="))
+        .map(percent_decode_media_param)
+        .unwrap_or_default();
+    if raw_path.trim().is_empty() {
+        return empty(400);
+    }
+
+    let path = std::path::PathBuf::from(raw_path.trim());
+    let Ok(mut file) = std::fs::File::open(&path) else {
+        return empty(404);
+    };
+    let Ok(meta) = file.metadata() else {
+        return empty(404);
+    };
+    let total = meta.len();
+    let ext = path
+        .extension()
+        .and_then(|s| s.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let content_type = match ext.as_str() {
+        "mp4" => "video/mp4",
+        "webm" => "video/webm",
+        "mov" => "video/quicktime",
+        "m4v" => "video/x-m4v",
+        "mkv" => "video/x-matroska",
+        "avi" => "video/x-msvideo",
+        "ogv" => "video/ogg",
+        "mp3" => "audio/mpeg",
+        "wav" => "audio/wav",
+        "ogg" => "audio/ogg",
+        "m4a" => "audio/mp4",
+        "flac" => "audio/flac",
+        "aac" => "audio/aac",
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "webp" => "image/webp",
+        "gif" => "image/gif",
+        "svg" => "image/svg+xml",
+        _ => "application/octet-stream",
+    };
+
+    if total == 0 {
+        return tauri::http::Response::builder()
+            .status(200)
+            .header(tauri::http::header::CONTENT_TYPE, content_type)
+            .header("Accept-Ranges", "bytes")
+            .header(tauri::http::header::CONTENT_LENGTH, "0")
+            .body(Vec::new())
+            .unwrap_or_else(|_| tauri::http::Response::new(Vec::new()));
+    }
+
+    let range_hdr = request
+        .headers()
+        .get(tauri::http::header::RANGE)
+        .and_then(|v| v.to_str().ok());
+
+    if let Some(raw_range) = range_hdr {
+        if let Some(spec) = raw_range.trim().strip_prefix("bytes=") {
+            if let Some((start_s, end_s)) = spec.split_once('-') {
+                let start_opt = start_s.trim().parse::<u64>().ok();
+                let end_opt = end_s.trim().parse::<u64>().ok();
+                let (start, end) = match (start_opt, end_opt) {
+                    (Some(s), Some(e)) if s <= e && s < total => (s, e.min(total - 1)),
+                    (Some(s), None) if s < total => (s, (s + 4 * 1024 * 1024 - 1).min(total - 1)),
+                    (None, Some(suffix)) if suffix > 0 => {
+                        (total.saturating_sub(suffix), total - 1)
+                    }
+                    _ => return empty(416),
+                };
+                let len = (end - start + 1) as usize;
+                let mut buf = vec![0u8; len];
+                if file.seek(SeekFrom::Start(start)).is_err() || file.read_exact(&mut buf).is_err() {
+                    return empty(500);
+                }
+                return tauri::http::Response::builder()
+                    .status(206)
+                    .header(tauri::http::header::CONTENT_TYPE, content_type)
+                    .header("Accept-Ranges", "bytes")
+                    .header(
+                        tauri::http::header::CONTENT_RANGE,
+                        format!("bytes {start}-{end}/{total}"),
+                    )
+                    .header(tauri::http::header::CONTENT_LENGTH, len.to_string())
+                    .body(buf)
+                    .unwrap_or_else(|_| tauri::http::Response::new(Vec::new()));
+            }
+        }
+    }
+
+    let mut buf = Vec::with_capacity(total.min(64 * 1024 * 1024) as usize);
+    if file.read_to_end(&mut buf).is_err() {
+        return empty(500);
+    }
+    tauri::http::Response::builder()
+        .status(200)
+        .header(tauri::http::header::CONTENT_TYPE, content_type)
+        .header("Accept-Ranges", "bytes")
+        .header(tauri::http::header::CONTENT_LENGTH, buf.len().to_string())
+        .body(buf)
+        .unwrap_or_else(|_| tauri::http::Response::new(Vec::new()))
+}
+
 #[cfg(not(windows))]
 #[tauri::command]
 fn set_window_opacity(_window: tauri::WebviewWindow, _opacity: f64) -> Result<(), String> {
@@ -198,6 +340,9 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .register_uri_scheme_protocol("daedalus-plugin", |ctx, request| {
             plugins::assets::serve(ctx.app_handle(), &request)
+        })
+        .register_uri_scheme_protocol("daedalus-media", |_ctx, request| {
+            serve_local_media(&request)
         });
 
     #[cfg(desktop)]

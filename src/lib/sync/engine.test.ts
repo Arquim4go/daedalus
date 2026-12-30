@@ -228,7 +228,9 @@ describe('runSync', () => {
     await device(
       server,
       'PC-A',
-      fakeHost({ projects: [makeProject({ id: 'a1', githubUrl: 'https://github.com/arquimago/app' })] }),
+      fakeHost({
+        projects: [makeProject({ id: 'a1', githubUrl: 'https://github.com/arquimago/app' })],
+      }),
     ).sync()
     const b = device(
       server,

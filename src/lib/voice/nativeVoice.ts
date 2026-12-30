@@ -257,7 +257,10 @@ export function speakReplyIfEnabled(text: string): void {
   const settings = getVoiceSettings()
   if (!settings.enabled || !settings.speakReplies) return
   const firstParagraph = text.split(/\n{2,}/)[0] ?? text
-  const shortened = firstParagraph.replace(/[`*_#>-]/g, ' ').replace(/\s+/g, ' ').trim()
+  const shortened = firstParagraph
+    .replace(/[`*_#>-]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
   if (!shortened) return
   const clipped = shortened.length > 260 ? `${shortened.slice(0, 260)}...` : shortened
   speakText(clipped)

@@ -25,13 +25,14 @@ pub fn open_in_file_explorer(path: String) -> Result<(), String> {
     let target = existing_path_from_user_input(&path)?;
 
     #[cfg(target_os = "windows")]
-    let result = if target.is_file() {
-        command("explorer")
-            .arg("/select,")
-            .arg(target.as_os_str())
-            .spawn()
-    } else {
-        command("explorer").arg(target.as_os_str()).spawn()
+    let result = {
+        let win_path = target.to_string_lossy().replace('/', "\\");
+        let win_path = win_path.strip_prefix(r"\\?\").unwrap_or(&win_path);
+        if target.is_file() {
+            command("explorer").arg("/select,").arg(win_path).spawn()
+        } else {
+            command("explorer").arg(win_path).spawn()
+        }
     };
 
     #[cfg(unix)]

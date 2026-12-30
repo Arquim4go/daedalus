@@ -28,7 +28,7 @@ import java.util.Locale;
 
 public class MainActivity extends BridgeActivity {
     private static final int BG_DARK = Color.parseColor("#0C0C0C");
-    private static final String CUSTOM_USER_AGENT = "DaedalusMobileApp/1.3 (Android; Mobile)";
+    private static final String CUSTOM_USER_AGENT = "DaedalusMobileApp/1.1.0 (Android; Mobile)";
 
     private static boolean isLauncherUrl(String url) {
         return url != null && (url.startsWith("https://localhost") || url.startsWith("file://"));

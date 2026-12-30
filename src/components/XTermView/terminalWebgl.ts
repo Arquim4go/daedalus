@@ -209,7 +209,8 @@ export function createTerminalWebglRenderer(terminal: Terminal): TerminalWebglRe
         candidate.dispose()
         loadFailures += 1
         fail()
-        if (import.meta.env.DEV) console.warn('[Daedalus][xterm] WebGL unavailable, using DOM', error)
+        if (import.meta.env.DEV)
+          console.warn('[Daedalus][xterm] WebGL unavailable, using DOM', error)
         return
       }
       addon = candidate

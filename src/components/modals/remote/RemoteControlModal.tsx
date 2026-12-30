@@ -137,9 +137,7 @@ export function RemoteControlModal() {
           <h3>{enabled ? t('remote.enabled') : t('remote.disabled')}</h3>
           <p>
             {enabled
-              ? t(
-                  info?.reach_mode === 'tunnel' ? 'remote.descriptionTunnel' : 'remote.description',
-                )
+              ? t(info?.reach_mode === 'tunnel' ? 'remote.descriptionTunnel' : 'remote.description')
               : t('remote.disabledDescription')}
           </p>
         </div>
@@ -221,10 +219,10 @@ export function RemoteControlModal() {
                 <div className={styles.metric}>
                   <span className={styles.metricLabel}>{t('remote.connectedDevices')}</span>
                   <strong>
-                    {info?.connected_devices ?? 0}/{info?.max_devices ?? 1}
+                    {info?.online_devices ?? 0}/{info?.max_devices ?? 1}
                   </strong>
                   <span className={styles.metricHint}>
-                    {info?.connected_devices === 1
+                    {info?.online_devices === 1
                       ? t('remote.deviceSingular')
                       : t('remote.devicePlural')}
                   </span>

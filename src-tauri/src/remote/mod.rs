@@ -39,7 +39,7 @@ pub use state::{RemoteDeviceInfo, RemoteHub, RemoteInfo, TailscaleStatus, Tunnel
 const HTTP_START: u16 = 9340;
 const HTTP_END: u16 = 9360;
 const MAX_BODY: usize = 64 * 1024;
-const MAX_STATIC_ASSET: usize = 16 * 1024 * 1024;
+const MAX_STATIC_ASSET: usize = 64 * 1024 * 1024;
 const MAX_REQUEST: usize = 96 * 1024;
 const MAX_MESSAGE: usize = 4 * 1024;
 const MAX_SCROLLBACK: usize = 512 * 1024;

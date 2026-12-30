@@ -21,9 +21,7 @@ export function chatPlannerId(conversationId: string): string {
 }
 
 export function isChatOrchestrator(conv: Pick<ChatConversation, 'isOrchestrator'>): boolean {
-  return (
-    conv.isOrchestrator ?? useProjectsStore.getState().preferences.enabledFeatures.orchestrator
-  )
+  return conv.isOrchestrator ?? useProjectsStore.getState().preferences.enabledFeatures.orchestrator
 }
 
 export async function codexPlanner(conv: ChatConversation): Promise<string | null> {

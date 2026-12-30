@@ -91,8 +91,7 @@ export const ChatThread = memo(function ChatThread({
   const totalMessages = conv.messages.length
   const startIndex = expandAll ? 0 : Math.max(0, totalMessages - visibleLimit)
   const hiddenCount = startIndex
-  const visibleMessages =
-    startIndex > 0 ? conv.messages.slice(startIndex) : conv.messages
+  const visibleMessages = startIndex > 0 ? conv.messages.slice(startIndex) : conv.messages
 
   const attachThread = useCallback(
     (element: HTMLElement | null) => {
@@ -123,9 +122,7 @@ export const ChatThread = memo(function ChatThread({
           {hiddenCount > 0 ? (
             <div className={styles.olderBar}>
               <History size={13} />
-              <span>
-                {t('chatMode.olderHidden', { count: String(hiddenCount) })}
-              </span>
+              <span>{t('chatMode.olderHidden', { count: String(hiddenCount) })}</span>
               <button
                 type="button"
                 onClick={() => setVisibleLimit((prev) => prev + VISIBLE_MESSAGES_STEP)}

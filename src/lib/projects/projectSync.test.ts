@@ -153,7 +153,9 @@ describe('path hints', () => {
   })
 
   it('expands hints against the home folder of this machine', () => {
-    expect(fromPathHint('~/code/daedalus', 'C:\\Users\\other')).toBe('C:\\Users\\other\\code\\daedalus')
+    expect(fromPathHint('~/code/daedalus', 'C:\\Users\\other')).toBe(
+      'C:\\Users\\other\\code\\daedalus',
+    )
     expect(fromPathHint('~/code/daedalus', '/Users/kc')).toBe('/Users/kc/code/daedalus')
     expect(fromPathHint('D:/work/app', WIN_HOME)).toBe('D:\\work\\app')
     expect(fromPathHint('//wsl.localhost/Ubuntu/home/me/app', WIN_HOME)).toBe(

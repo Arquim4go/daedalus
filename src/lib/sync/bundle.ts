@@ -91,7 +91,10 @@ export type PreparedImport = {
   apply(): Promise<ApplyReport>
 }
 
-export async function prepareImport(bundle: DaedalusBundle, host: SyncHost): Promise<PreparedImport> {
+export async function prepareImport(
+  bundle: DaedalusBundle,
+  host: SyncHost,
+): Promise<PreparedImport> {
   const ctx = await newContext(host, true)
   const steps: { scope: ImplementedScope; merged: unknown; local: unknown }[] = []
   const preview: BundlePreview = {

@@ -45,7 +45,11 @@ describe('finding a plugin by typing', () => {
   })
 
   it('looks in the id, author and description, not only the name', () => {
-    const one = row({ id: 'arquimago.hello', author: 'Arquimago', description: 'A worked example.' })
+    const one = row({
+      id: 'arquimago.hello',
+      author: 'Arquimago',
+      description: 'A worked example.',
+    })
     for (const query of ['arquimago', 'worked example']) {
       expect(matchesFilter(one, { ...EMPTY_FILTER, query })).toBe(true)
     }

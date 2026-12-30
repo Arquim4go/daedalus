@@ -305,6 +305,7 @@
           }
           localStorage.setItem(LAST_URL_KEY, parsed.origin)
           parsed.searchParams.set('app', '1')
+          parsed.searchParams.set('appVersion', APP_VERSION)
           window.location.href = parsed.toString()
         } finally {
           connectingBusy = false
@@ -394,6 +395,18 @@
           updateBanner.href = apk.browser_download_url
           updateBanner.textContent = `Nova versão ${rel.tag_name} disponível — Baixar APK`
           updateBanner.style.display = 'block'
+
+          if (!document.getElementById('updateToast')) {
+            const toast = document.createElement('a')
+            toast.id = 'updateToast'
+            toast.href = apk.browser_download_url
+            toast.target = '_blank'
+            toast.rel = 'noopener'
+            toast.textContent = `Nova versão ${rel.tag_name} disponível — Toque para baixar`
+            toast.style.cssText =
+              'position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:9999;background:#f97316;color:#09090b;text-align:center;text-decoration:none;font-weight:700;font-size:13px;padding:12px 14px;border-radius:12px;box-shadow:0 12px 28px rgba(0,0,0,0.55);'
+            document.body.appendChild(toast)
+          }
         })
         .catch(() => {})
     </script>

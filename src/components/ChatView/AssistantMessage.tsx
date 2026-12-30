@@ -49,201 +49,203 @@ function segments(blocks: ChatBlock[]): Segment[] {
   return out
 }
 
-export const AssistantMessage = memo(function AssistantMessage({
-  message,
-  conv,
-  live,
-  isLast,
-  onRetry,
-  onSignIn,
-}: {
-  message: ChatAssistantMessage
-  conv: ChatConversation
-  live: ChatLive
-  isLast: boolean
-  onRetry?: () => void
-  onSignIn?: () => void
-}) {
-  const t = useT()
-  const streaming = isLast && live.busy && message.endedAt === undefined
-  const [now, setNow] = useState(() => Date.now())
-  const [copied, setCopied] = useState(false)
-  const [thoughtsOpen, setThoughtsOpen] = useState(false)
-  const errorText = message.error ? chatErrorText(t, message.error, conv.agent) : undefined
-  const needsSignIn = Boolean(message.error && AUTH_ERROR.test(message.error))
+export const AssistantMessage = memo(
+  function AssistantMessage({
+    message,
+    conv,
+    live,
+    isLast,
+    onRetry,
+    onSignIn,
+  }: {
+    message: ChatAssistantMessage
+    conv: ChatConversation
+    live: ChatLive
+    isLast: boolean
+    onRetry?: () => void
+    onSignIn?: () => void
+  }) {
+    const t = useT()
+    const streaming = isLast && live.busy && message.endedAt === undefined
+    const [now, setNow] = useState(() => Date.now())
+    const [copied, setCopied] = useState(false)
+    const [thoughtsOpen, setThoughtsOpen] = useState(false)
+    const errorText = message.error ? chatErrorText(t, message.error, conv.agent) : undefined
+    const needsSignIn = Boolean(message.error && AUTH_ERROR.test(message.error))
 
-  useEffect(() => {
-    if (!streaming) return
-    const timer = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(timer)
-  }, [streaming])
+    useEffect(() => {
+      if (!streaming) return
+      const timer = setInterval(() => setNow(Date.now()), 1000)
+      return () => clearInterval(timer)
+    }, [streaming])
 
-  const parts = segments(message.blocks)
-  const fold = foldOrchestration(
-    message.blocks.filter((block): block is ChatToolBlock => block.kind === 'tool'),
-  )
-  const offers = message.blocks.filter(
-    (block): block is ChatToolBlock =>
-      block.kind === 'tool' && daedalusAction(block.name) === 'offer_chat' && !block.isError,
-  )
-  const offerIds = new Set(offers.map((block) => block.id))
-  const thinking = streaming && live.thinkingSince !== null
-  const waiting =
-    streaming &&
-    !live.draft &&
-    !thinking &&
-    message.blocks.every((block) => block.kind !== 'tool' || block.endedAt !== undefined)
-  const label = modelLabel(message.model ?? conv.resolvedModel ?? conv.model)
-  const fullText = message.blocks
-    .filter((block) => block.kind === 'text')
-    .map((block) => (block.kind === 'text' ? block.text : ''))
-    .join('\n\n')
+    const parts = segments(message.blocks)
+    const fold = foldOrchestration(
+      message.blocks.filter((block): block is ChatToolBlock => block.kind === 'tool'),
+    )
+    const offers = message.blocks.filter(
+      (block): block is ChatToolBlock =>
+        block.kind === 'tool' && daedalusAction(block.name) === 'offer_chat' && !block.isError,
+    )
+    const offerIds = new Set(offers.map((block) => block.id))
+    const thinking = streaming && live.thinkingSince !== null
+    const waiting =
+      streaming &&
+      !live.draft &&
+      !thinking &&
+      message.blocks.every((block) => block.kind !== 'tool' || block.endedAt !== undefined)
+    const label = modelLabel(message.model ?? conv.resolvedModel ?? conv.model)
+    const fullText = message.blocks
+      .filter((block) => block.kind === 'text')
+      .map((block) => (block.kind === 'text' ? block.text : ''))
+      .join('\n\n')
 
-  return (
-    <div className={styles.msgAi}>
-      <div className={styles.aiHead}>
-        <ChatAgentIcon agent={conv.agent} size={18} />
-        <b>{agentName(t, conv.agent)}</b>
-        {label ? <span className={styles.mono}>{label}</span> : null}
-      </div>
-      {parts.map((part, index) =>
-        part.kind === 'text' ? (
-          <ChatMarkdown key={index} content={part.text} />
-        ) : part.kind === 'notice' ? (
-          <div key={index} className={styles.noticeLine}>
-            <span>
-              {part.tokens
-                ? t('chatMode.notice.compactedFrom', { tokens: formatTokens(part.tokens) })
-                : t('chatMode.notice.compacted')}
-            </span>
+    return (
+      <div className={styles.msgAi}>
+        <div className={styles.aiHead}>
+          <ChatAgentIcon agent={conv.agent} size={18} />
+          <b>{agentName(t, conv.agent)}</b>
+          {label ? <span className={styles.mono}>{label}</span> : null}
+        </div>
+        {parts.map((part, index) =>
+          part.kind === 'text' ? (
+            <ChatMarkdown key={index} content={part.text} />
+          ) : part.kind === 'notice' ? (
+            <div key={index} className={styles.noticeLine}>
+              <span>
+                {part.tokens
+                  ? t('chatMode.notice.compactedFrom', { tokens: formatTokens(part.tokens) })
+                  : t('chatMode.notice.compacted')}
+              </span>
+            </div>
+          ) : part.blocks.every(
+              (block) =>
+                block.kind === 'tool' && (fold.hidden.has(block.id) || offerIds.has(block.id)),
+            ) ? null : (
+            <div key={index} className={styles.steps}>
+              {part.blocks.map((block) =>
+                block.kind === 'tool' ? (
+                  fold.hidden.has(block.id) || offerIds.has(block.id) ? null : daedalusAction(
+                      block.name,
+                    ) === 'delegate' ? (
+                    <OrchestrationStep
+                      key={block.id}
+                      tool={block}
+                      conv={conv}
+                      checks={fold.checks.get(block.id) ?? 0}
+                    />
+                  ) : (
+                    <ToolStep key={block.id} tool={block} cwd={conv.cwd} now={now} />
+                  )
+                ) : block.kind === 'thinking' ? (
+                  <ThinkingStep key={`th-${index}-${block.durationMs ?? 0}`} block={block} />
+                ) : block.kind === 'plan' ? (
+                  <PlanStep key={`plan-${index}`} block={block} />
+                ) : null,
+              )}
+            </div>
+          ),
+        )}
+        {thinking ? (
+          <div className={styles.thinkingWrap}>
+            <button
+              type="button"
+              className={styles.thinkingLine}
+              onClick={() => live.thinking && setThoughtsOpen((value) => !value)}
+              aria-expanded={live.thinking ? thoughtsOpen : undefined}
+            >
+              <ChatSpinner />
+              <span>{t('chatMode.thinking')}</span>
+              <span className={styles.thinkingTime}>
+                {formatSeconds(now - (live.thinkingSince ?? now))}
+              </span>
+            </button>
+            {thoughtsOpen && live.thinking ? (
+              <div className={styles.thinkingText}>{live.thinking}</div>
+            ) : null}
           </div>
-        ) : part.blocks.every(
-            (block) =>
-              block.kind === 'tool' && (fold.hidden.has(block.id) || offerIds.has(block.id)),
-          ) ? null : (
-          <div key={index} className={styles.steps}>
-            {part.blocks.map((block) =>
-              block.kind === 'tool' ? (
-                fold.hidden.has(block.id) || offerIds.has(block.id) ? null : daedalusAction(
-                    block.name,
-                  ) === 'delegate' ? (
-                  <OrchestrationStep
-                    key={block.id}
-                    tool={block}
-                    conv={conv}
-                    checks={fold.checks.get(block.id) ?? 0}
-                  />
-                ) : (
-                  <ToolStep key={block.id} tool={block} cwd={conv.cwd} now={now} />
-                )
-              ) : block.kind === 'thinking' ? (
-                <ThinkingStep key={`th-${index}-${block.durationMs ?? 0}`} block={block} />
-              ) : block.kind === 'plan' ? (
-                <PlanStep key={`plan-${index}`} block={block} />
-              ) : null,
-            )}
-          </div>
-        ),
-      )}
-      {thinking ? (
-        <div className={styles.thinkingWrap}>
-          <button
-            type="button"
-            className={styles.thinkingLine}
-            onClick={() => live.thinking && setThoughtsOpen((value) => !value)}
-            aria-expanded={live.thinking ? thoughtsOpen : undefined}
-          >
+        ) : null}
+        {streaming && live.draft ? <ChatMarkdown content={live.draft} streaming /> : null}
+        {streaming && live.retry ? (
+          <div className={styles.retryNote} role="status">
             <ChatSpinner />
-            <span>{t('chatMode.thinking')}</span>
-            <span className={styles.thinkingTime}>
-              {formatSeconds(now - (live.thinkingSince ?? now))}
+            {live.retry.max
+              ? t('chatMode.retrying', { attempt: live.retry.attempt, max: live.retry.max })
+              : t('chatMode.retryingOnce')}
+          </div>
+        ) : null}
+        {waiting ? (
+          <span className={chatViewStyles.caret} aria-label={t('chatMode.responding')} />
+        ) : null}
+        {!streaming
+          ? offers.map((block) => <ChatOfferCard key={block.id} tool={block} conv={conv} />)
+          : null}
+        {errorText ? (
+          <div className={styles.turnError}>
+            <span>{errorText}</span>
+            {needsSignIn && onSignIn ? (
+              <button type="button" className={styles.signIn} onClick={onSignIn}>
+                <LogIn size={12} />
+                {t('chatMode.signIn', { agent: agentName(t, conv.agent) })}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+        {message.endedAt !== undefined ? (
+          <div className={styles.aiFoot}>
+            {fullText ? (
+              <button
+                type="button"
+                title={t('chatMode.copyReply')}
+                aria-label={t('chatMode.copyReply')}
+                onClick={() => {
+                  void navigator.clipboard.writeText(fullText).then(() => {
+                    setCopied(true)
+                    setTimeout(() => setCopied(false), 1200)
+                  })
+                }}
+              >
+                {copied ? <Check size={13} /> : <Copy size={13} />}
+              </button>
+            ) : null}
+            {isLast && onRetry && !live.busy ? (
+              <button
+                type="button"
+                title={t('chatMode.retry')}
+                aria-label={t('chatMode.retry')}
+                onClick={onRetry}
+              >
+                <RotateCcw size={13} />
+              </button>
+            ) : null}
+            <span className={styles.footMeta}>
+              {[
+                message.interrupted ? t('chatMode.stopped') : null,
+                label || null,
+                message.durationMs !== undefined ? formatSeconds(message.durationMs) : null,
+                message.tokens !== undefined
+                  ? t('chatMode.tokens', { count: formatTokens(message.tokens) })
+                  : null,
+                message.costUsd !== undefined ? `$${message.costUsd.toFixed(2)}` : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
             </span>
-          </button>
-          {thoughtsOpen && live.thinking ? (
-            <div className={styles.thinkingText}>{live.thinking}</div>
-          ) : null}
-        </div>
-      ) : null}
-      {streaming && live.draft ? <ChatMarkdown content={live.draft} streaming /> : null}
-      {streaming && live.retry ? (
-        <div className={styles.retryNote} role="status">
-          <ChatSpinner />
-          {live.retry.max
-            ? t('chatMode.retrying', { attempt: live.retry.attempt, max: live.retry.max })
-            : t('chatMode.retryingOnce')}
-        </div>
-      ) : null}
-      {waiting ? (
-        <span className={chatViewStyles.caret} aria-label={t('chatMode.responding')} />
-      ) : null}
-      {!streaming
-        ? offers.map((block) => <ChatOfferCard key={block.id} tool={block} conv={conv} />)
-        : null}
-      {errorText ? (
-        <div className={styles.turnError}>
-          <span>{errorText}</span>
-          {needsSignIn && onSignIn ? (
-            <button type="button" className={styles.signIn} onClick={onSignIn}>
-              <LogIn size={12} />
-              {t('chatMode.signIn', { agent: agentName(t, conv.agent) })}
-            </button>
-          ) : null}
-        </div>
-      ) : null}
-      {message.endedAt !== undefined ? (
-        <div className={styles.aiFoot}>
-          {fullText ? (
-            <button
-              type="button"
-              title={t('chatMode.copyReply')}
-              aria-label={t('chatMode.copyReply')}
-              onClick={() => {
-                void navigator.clipboard.writeText(fullText).then(() => {
-                  setCopied(true)
-                  setTimeout(() => setCopied(false), 1200)
-                })
-              }}
-            >
-              {copied ? <Check size={13} /> : <Copy size={13} />}
-            </button>
-          ) : null}
-          {isLast && onRetry && !live.busy ? (
-            <button
-              type="button"
-              title={t('chatMode.retry')}
-              aria-label={t('chatMode.retry')}
-              onClick={onRetry}
-            >
-              <RotateCcw size={13} />
-            </button>
-          ) : null}
-          <span className={styles.footMeta}>
-            {[
-              message.interrupted ? t('chatMode.stopped') : null,
-              label || null,
-              message.durationMs !== undefined ? formatSeconds(message.durationMs) : null,
-              message.tokens !== undefined
-                ? t('chatMode.tokens', { count: formatTokens(message.tokens) })
-                : null,
-              message.costUsd !== undefined ? `$${message.costUsd.toFixed(2)}` : null,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </span>
-        </div>
-      ) : null}
-    </div>
-  )
-}, (prev, next) =>
-  prev.message === next.message &&
-  prev.live === next.live &&
-  prev.isLast === next.isLast &&
-  prev.onRetry === next.onRetry &&
-  prev.onSignIn === next.onSignIn &&
-  prev.conv.id === next.conv.id &&
-  prev.conv.agent === next.conv.agent &&
-  prev.conv.cwd === next.conv.cwd &&
-  prev.conv.model === next.conv.model &&
-  prev.conv.resolvedModel === next.conv.resolvedModel &&
-  prev.conv.offers === next.conv.offers,
+          </div>
+        ) : null}
+      </div>
+    )
+  },
+  (prev, next) =>
+    prev.message === next.message &&
+    prev.live === next.live &&
+    prev.isLast === next.isLast &&
+    prev.onRetry === next.onRetry &&
+    prev.onSignIn === next.onSignIn &&
+    prev.conv.id === next.conv.id &&
+    prev.conv.agent === next.conv.agent &&
+    prev.conv.cwd === next.conv.cwd &&
+    prev.conv.model === next.conv.model &&
+    prev.conv.resolvedModel === next.conv.resolvedModel &&
+    prev.conv.offers === next.conv.offers,
 )

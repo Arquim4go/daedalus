@@ -24,6 +24,10 @@
       }
     ],
     "security": {
+      "assetProtocol": {
+        "enable": true,
+        "scope": ["**"]
+      },
       "csp": {
         "default-src": ["'none'"],
         "object-src": ["'none'"],
@@ -42,12 +46,22 @@
           "data:",
           "asset:",
           "http://asset.localhost",
+          "daedalus-media:",
+          "http://daedalus-media.localhost",
           "daedalus-plugin:",
           "http://daedalus-plugin.localhost",
           "http:",
           "https:"
         ],
-        "media-src": ["'self'", "asset:", "http://asset.localhost", "mediastream:", "blob:"],
+        "media-src": [
+          "'self'",
+          "asset:",
+          "http://asset.localhost",
+          "daedalus-media:",
+          "http://daedalus-media.localhost",
+          "mediastream:",
+          "blob:"
+        ],
         "font-src": ["'self'", "daedalus-plugin:", "http://daedalus-plugin.localhost"],
         "connect-src": [
           "'self'",

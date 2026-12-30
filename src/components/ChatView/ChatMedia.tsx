@@ -6,6 +6,7 @@ import { useOnEscape } from '../../hooks/useOnEscape'
 import { isRemoteUrl, splitLinks, type VideoEmbed, videoEmbedsIn } from '../../lib/chat/chatMedia'
 import { useT } from '../../lib/i18n'
 import { openInBrowser } from '../../lib/tauri'
+import { VideoPreview } from '../VideoPreview'
 import { useImagePreview } from './attachments'
 import { ChatMediaContext, type LightboxImage, useChatLightbox } from './chatLightbox'
 import styles from './ChatMedia.module.css'
@@ -272,38 +273,42 @@ export function ChatLightbox({ owner }: { owner: string }) {
         <span className={styles.lightboxName} title={image.source}>
           {image.alt || image.source.split(/[\\/]/).pop() || t('chatMode.media.image')}
         </span>
-        <button
-          type="button"
-          onClick={() => setScale((s) => clampZoom(s / 1.35))}
-          title="Zoom -"
-          aria-label="Zoom -"
-        >
-          <ZoomOut size={15} />
-        </button>
-        <button
-          type="button"
-          className={styles.zoomBadge}
-          onClick={resetView}
-          title={t('chatMode.media.fit')}
-        >
-          {Math.round(scale * 100)}%
-        </button>
-        <button
-          type="button"
-          onClick={() => setScale((s) => clampZoom(s * 1.35))}
-          title="Zoom +"
-          aria-label="Zoom +"
-        >
-          <ZoomIn size={15} />
-        </button>
-        <button
-          type="button"
-          onClick={resetView}
-          title={t('chatMode.media.fit')}
-          aria-label={t('chatMode.media.fit')}
-        >
-          <RotateCcw size={14} />
-        </button>
+        {image.kind !== 'video' ? (
+          <>
+            <button
+              type="button"
+              onClick={() => setScale((s) => clampZoom(s / 1.35))}
+              title="Zoom -"
+              aria-label="Zoom -"
+            >
+              <ZoomOut size={15} />
+            </button>
+            <button
+              type="button"
+              className={styles.zoomBadge}
+              onClick={resetView}
+              title={t('chatMode.media.fit')}
+            >
+              {Math.round(scale * 100)}%
+            </button>
+            <button
+              type="button"
+              onClick={() => setScale((s) => clampZoom(s * 1.35))}
+              title="Zoom +"
+              aria-label="Zoom +"
+            >
+              <ZoomIn size={15} />
+            </button>
+            <button
+              type="button"
+              onClick={resetView}
+              title={t('chatMode.media.fit')}
+              aria-label={t('chatMode.media.fit')}
+            >
+              <RotateCcw size={14} />
+            </button>
+          </>
+        ) : null}
         {image.source ? (
           <button
             type="button"
@@ -349,34 +354,43 @@ export function ChatLightbox({ owner }: { owner: string }) {
           setDragging(false)
         }}
       >
-        <img
-          src={image.src}
-          alt={image.alt}
-          draggable={false}
-          style={{
-            transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${scale})`,
-            cursor: dragging ? 'grabbing' : 'grab',
-            transition: dragging ? 'none' : 'transform 60ms ease-out',
-          }}
-          onPointerDown={(event) => {
-            event.stopPropagation()
-            dragRef.current = {
-              active: true,
-              moved: false,
-              startX: event.clientX,
-              startY: event.clientY,
-              origX: pan.x,
-              origY: pan.y,
-            }
-            setDragging(true)
-          }}
-          onClick={(event) => event.stopPropagation()}
-          onDoubleClick={(event) => {
-            event.stopPropagation()
-            if (scale > 1.05) resetView()
-            else setScale(2.5)
-          }}
-        />
+        {image.kind === 'video' ? (
+          <div
+            onClick={(event) => event.stopPropagation()}
+            style={{ maxWidth: '90vw', maxHeight: '82vh', display: 'flex' }}
+          >
+            <VideoPreview path={image.source} autoPlay />
+          </div>
+        ) : (
+          <img
+            src={image.src}
+            alt={image.alt}
+            draggable={false}
+            style={{
+              transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${scale})`,
+              cursor: dragging ? 'grabbing' : 'grab',
+              transition: dragging ? 'none' : 'transform 60ms ease-out',
+            }}
+            onPointerDown={(event) => {
+              event.stopPropagation()
+              dragRef.current = {
+                active: true,
+                moved: false,
+                startX: event.clientX,
+                startY: event.clientY,
+                origX: pan.x,
+                origY: pan.y,
+              }
+              setDragging(true)
+            }}
+            onClick={(event) => event.stopPropagation()}
+            onDoubleClick={(event) => {
+              event.stopPropagation()
+              if (scale > 1.05) resetView()
+              else setScale(2.5)
+            }}
+          />
+        )}
       </div>
     </div>,
     document.body,

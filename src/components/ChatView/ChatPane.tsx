@@ -511,10 +511,7 @@ export function ChatPane({
             {conv.title}
           </h1>
           {(conv.isOrchestrator ?? orchestratorFeatureEnabled) ? (
-            <span
-              className={styles.orchestratorBadge}
-              title={t('term.orchestratorToggleChatDesc')}
-            >
+            <span className={styles.orchestratorBadge} title={t('term.orchestratorToggleChatDesc')}>
               <Workflow size={11} />
               <span>{t('term.orchestratorBadge')}</span>
             </span>

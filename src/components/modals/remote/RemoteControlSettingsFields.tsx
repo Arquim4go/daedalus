@@ -72,8 +72,7 @@ export function RemoteControlSettingsFields({
               rootClassName={styles.select}
               value={reachMode}
               onChange={(rawValue) => {
-                const mode =
-                  rawValue === 'tailscale' || rawValue === 'tunnel' ? rawValue : 'lan'
+                const mode = rawValue === 'tailscale' || rawValue === 'tunnel' ? rawValue : 'lan'
                 setPreferences({
                   remoteReachMode: mode,
                   remoteUseTailscale: mode === 'tailscale',
@@ -214,9 +213,7 @@ export function RemoteControlSettingsFields({
               <Dropdown
                 rootClassName={styles.select}
                 value={preferences.remoteAutoStart ? 'on' : 'off'}
-                onChange={(rawValue) =>
-                  setPreferences({ remoteAutoStart: rawValue === 'on' })
-                }
+                onChange={(rawValue) => setPreferences({ remoteAutoStart: rawValue === 'on' })}
                 disabled={busy}
                 ariaLabel={t('remote.autoStart')}
                 options={[

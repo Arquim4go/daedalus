@@ -5,7 +5,11 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react'
 
 import { plannerIdsOf, usePlannerJobs } from '../../hooks/usePlannerJobs'
 import { restartAgentTab } from '../../lib/agents/agentTabRestart'
-import { isClaudeAgentId, isolatedAccountEnv, useClaudeAccountEmails } from '../../lib/agents/claudeAccounts'
+import {
+  isClaudeAgentId,
+  isolatedAccountEnv,
+  useClaudeAccountEmails,
+} from '../../lib/agents/claudeAccounts'
 import { useT } from '../../lib/i18n'
 import { graphifyRepoOf } from '../../lib/mcp/claudeMcpConfigs'
 import { startOrchestrationOn } from '../../lib/orchestrator/orchestrationOnTerminal'
@@ -232,8 +236,8 @@ export const TerminalPane = memo(function TerminalPane({
   )
   const isOrchestratorTerminal = Boolean(
     activeTab &&
-      !isShell &&
-      (activeTab.isOrchestrator ?? (orchestrated || orchestratorFeatureEnabled)),
+    !isShell &&
+    (activeTab.isOrchestrator ?? (orchestrated || orchestratorFeatureEnabled)),
   )
 
   const [orchestrationPending, setOrchestrationPending] = useState(false)

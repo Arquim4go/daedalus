@@ -64,7 +64,8 @@ export const messages = {
     'home.chatCount': '{count} chat',
     'home.chatCountPlural': '{count} chats',
     'home.description': 'Choose a shared terminal and continue your work from this device.',
-    'home.emptyDescription': 'Open a terminal in Daedalus or allow remote access to an existing one.',
+    'home.emptyDescription':
+      'Open a terminal in Daedalus or allow remote access to an existing one.',
     'home.emptyTitle': 'No shared chats yet',
     'home.noMatchesDescription': 'Try a project, group, agent, or terminal name.',
     'home.noMatchesTitle': 'No matching chats',

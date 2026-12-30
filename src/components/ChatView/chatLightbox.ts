@@ -1,7 +1,13 @@
 import { createContext } from 'react'
 import { create } from 'zustand'
 
-export type LightboxImage = { src: string; alt: string; owner: string; source: string }
+export type LightboxImage = {
+  kind?: 'image' | 'video'
+  src: string
+  alt: string
+  owner: string
+  source: string
+}
 
 export const useChatLightbox = create<{
   image: LightboxImage | null

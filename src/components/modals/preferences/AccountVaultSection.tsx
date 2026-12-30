@@ -21,7 +21,11 @@ import { useUiStore } from '../../../stores/uiStore'
 import { AntigravityIcon, ClaudeIcon, CodexIcon, KimiIcon } from '../../icons/AgentIcons'
 import styles from './PreferencesModal.module.css'
 
-function StatusPill({ status }: { status: AccountAuthStatus | 'ready' | 'no_auth' | 'unavailable' | 'no_cli' }) {
+function StatusPill({
+  status,
+}: {
+  status: AccountAuthStatus | 'ready' | 'no_auth' | 'unavailable' | 'no_cli'
+}) {
   const t = useT()
   if (status === 'connected' || status === 'ready') {
     return (
@@ -163,7 +167,10 @@ export function AccountVaultSection() {
     for (const agent of customAgents) {
       if (isClaudeAgentId(agent.id, agent.cliCommand)) {
         push(`claude:${normalizeDir(agent.env?.CLAUDE_CONFIG_DIR)}`, agent.label)
-      } else if (agent.id === 'codex' || agent.cliCommand?.trim().split(/\s+/)[0]?.toLowerCase() === 'codex') {
+      } else if (
+        agent.id === 'codex' ||
+        agent.cliCommand?.trim().split(/\s+/)[0]?.toLowerCase() === 'codex'
+      ) {
         push(`codex:${normalizeDir(agent.env?.CODEX_HOME)}`, agent.label)
       }
     }
@@ -176,7 +183,10 @@ export function AccountVaultSection() {
     reloadClaude()
   }
 
-  const reconnectAgent = async (agentType: 'claude' | 'codex' | 'antigravity' | 'kimi', configDir?: string) => {
+  const reconnectAgent = async (
+    agentType: 'claude' | 'codex' | 'antigravity' | 'kimi',
+    configDir?: string,
+  ) => {
     const targetProject = projects[0]
     if (!targetProject) return
     const cwd = targetProject.defaultCwd ?? ''
@@ -229,10 +239,18 @@ export function AccountVaultSection() {
           const u = reading?.usage
           const status = reading?.authStatus ?? (u ? 'connected' : 'no_token')
           const linked = activeAgentsMap.get(`claude:${normalizeDir(acc.configDir)}`) ?? []
-          const needsReconnect = status === 'expired' || status === 'unauthorized' || status === 'no_token'
+          const needsReconnect =
+            status === 'expired' || status === 'unauthorized' || status === 'no_token'
           return (
             <div key={`claude:${acc.configDir}`} style={cardStyle}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                }}
+              >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
                   <ClaudeIcon size={16} />
                   <div style={{ minWidth: 0 }}>
@@ -273,10 +291,18 @@ export function AccountVaultSection() {
           const u = reading?.usage
           const status = reading?.authStatus ?? (u ? 'connected' : 'no_token')
           const linked = activeAgentsMap.get(`codex:${normalizeDir(acc.configDir)}`) ?? []
-          const needsReconnect = status === 'expired' || status === 'unauthorized' || status === 'no_token'
+          const needsReconnect =
+            status === 'expired' || status === 'unauthorized' || status === 'no_token'
           return (
             <div key={`codex:${acc.configDir}`} style={cardStyle}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                }}
+              >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
                   <CodexIcon size={16} />
                   <div style={{ minWidth: 0 }}>
@@ -314,7 +340,14 @@ export function AccountVaultSection() {
 
         {agyUsage ? (
           <div style={cardStyle}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 10,
+              }}
+            >
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <AntigravityIcon size={16} />
                 <div>
@@ -328,7 +361,9 @@ export function AccountVaultSection() {
             </div>
             <div style={{ fontSize: 11, color: 'var(--fg-muted)' }}>
               {(activeAgentsMap.get('antigravity') ?? []).length > 0
-                ? t('prefs.accountVaultUsedBy', { agents: (activeAgentsMap.get('antigravity') ?? []).join(', ') })
+                ? t('prefs.accountVaultUsedBy', {
+                    agents: (activeAgentsMap.get('antigravity') ?? []).join(', '),
+                  })
                 : t('prefs.accountVaultNoAgents')}
             </div>
           </div>
@@ -336,7 +371,14 @@ export function AccountVaultSection() {
 
         {kimiUsage ? (
           <div style={cardStyle}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 10,
+              }}
+            >
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <KimiIcon size={16} />
                 <div>
@@ -350,7 +392,9 @@ export function AccountVaultSection() {
             </div>
             <div style={{ fontSize: 11, color: 'var(--fg-muted)' }}>
               {(activeAgentsMap.get('kimi') ?? []).length > 0
-                ? t('prefs.accountVaultUsedBy', { agents: (activeAgentsMap.get('kimi') ?? []).join(', ') })
+                ? t('prefs.accountVaultUsedBy', {
+                    agents: (activeAgentsMap.get('kimi') ?? []).join(', '),
+                  })
                 : t('prefs.accountVaultNoAgents')}
             </div>
           </div>

@@ -276,7 +276,9 @@ export function CustomAgentsSection({ enabledCount }: { enabledCount: number }) 
       }
     }
     const trimmedConfigDir = form.configDir.trim()
-    const nextEnv = { ...(editingId ? (customAgents.find((a) => a.id === editingId)?.env ?? {}) : {}) }
+    const nextEnv = {
+      ...(editingId ? (customAgents.find((a) => a.id === editingId)?.env ?? {}) : {}),
+    }
     if (trimmedConfigDir) nextEnv.CLAUDE_CONFIG_DIR = trimmedConfigDir
     else delete nextEnv.CLAUDE_CONFIG_DIR
     const definition = toCustomAgentDefinition({

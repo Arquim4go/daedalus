@@ -228,7 +228,9 @@ type UiState = {
     view: { worktreePath: string; sessionId: string; title: string } | null,
   ) => void
   highlightedAccount: { provider: string; configDir: string; color: string } | null
-  setHighlightedAccount: (target: { provider: string; configDir: string; color: string } | null) => void
+  setHighlightedAccount: (
+    target: { provider: string; configDir: string; color: string } | null,
+  ) => void
 }
 
 export const useUiStore = create<UiState>((set) => ({

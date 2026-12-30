@@ -108,9 +108,7 @@ export type RemoteChatMessageEvent = {
 export function listenRemoteChatMessage(
   handler: (event: RemoteChatMessageEvent) => void,
 ): Promise<UnlistenFn> {
-  return listen<RemoteChatMessageEvent>('remote://chat-message', (event) =>
-    handler(event.payload),
-  )
+  return listen<RemoteChatMessageEvent>('remote://chat-message', (event) => handler(event.payload))
 }
 
 export async function openRemoteControlPairing(): Promise<RemoteControlInfo> {

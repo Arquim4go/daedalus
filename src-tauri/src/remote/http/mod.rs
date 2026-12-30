@@ -273,7 +273,7 @@ fn handle_http(
         };
         hub.clear_auth_failures(&address);
         return handle_api(
-            stream, app, hub, sessions, generation, session_id, method, target, &body,
+            stream, app, hub, sessions, generation, session_id, method, target, &head, &body,
         );
     }
 

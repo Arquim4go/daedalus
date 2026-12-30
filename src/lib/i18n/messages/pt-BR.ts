@@ -688,7 +688,8 @@ export const ptBR: Record<MessageKey, string> = {
   'prefs.localAccounts': 'Contas locais',
   'prefs.localAccountsDesc': 'Alterne entre perfis com projetos e preferências independentes.',
   'prefs.accountVault': 'Cofre de Contas',
-  'prefs.accountVaultDesc': 'Todas as contas Claude Code e Codex com cota ao vivo e criação rápida.',
+  'prefs.accountVaultDesc':
+    'Todas as contas Claude Code e Codex com cota ao vivo e criação rápida.',
   'prefs.accountVaultAddClaude': 'Nova conta Claude',
   'prefs.accountVaultStatusConnected': 'Conectada',
   'prefs.accountVaultStatusExpired': 'Sessão expirada',
@@ -696,10 +697,12 @@ export const ptBR: Record<MessageKey, string> = {
   'prefs.accountVaultReconnect': 'Reconectar',
   'prefs.accountVaultUsedBy': 'Em uso por: {agents}',
   'prefs.accountVaultNoAgents': 'Nenhum agente ativo',
-  'prefs.accountVaultDisconnectedAlert': 'Sessão expirada em {provider} ({account}). Reconecte em Configurações → Conta.',
+  'prefs.accountVaultDisconnectedAlert':
+    'Sessão expirada em {provider} ({account}). Reconecte em Configurações → Conta.',
   'chatMode.resumeExternal': 'Retomar conversa existente (Claude / Codex)',
   'chatMode.resumeExternalLoading': 'Buscando conversas anteriores...',
-  'chatMode.resumeExternalEmpty': 'Nenhuma conversa anterior do Claude ou Codex encontrada para esta pasta.',
+  'chatMode.resumeExternalEmpty':
+    'Nenhuma conversa anterior do Claude ou Codex encontrada para esta pasta.',
   'chatMode.sidebarTitle': 'Conversas',
   'chatMode.sidebarToggle': 'Recolher/expandir barra de conversas',
   'chatMode.sidebarSearch': 'Filtrar conversas...',
@@ -1441,7 +1444,8 @@ export const ptBR: Record<MessageKey, string> = {
   'prefs.discordPresence': 'Rich Presence do Discord',
   'prefs.discordPresenceEnabled': 'Ativado',
   'prefs.discordPresenceDisabled': 'Desativado',
-  'prefs.discordPresenceHint': 'Mostra que você está usando o Daedalus sem expor nomes de projetos.',
+  'prefs.discordPresenceHint':
+    'Mostra que você está usando o Daedalus sem expor nomes de projetos.',
   'prefs.namePlaceholder': 'Nome',
   'prefs.photoPlaceholder': 'Link da foto',
   'prefs.zoomDecrease': 'Diminuir zoom (Ctrl+-)',
@@ -2157,6 +2161,7 @@ export const ptBR: Record<MessageKey, string> = {
   'chatMode.loadOlderMessages': 'Carregar +{count} anteriores',
   'chatMode.loadAllMessages': 'Mostrar todas',
   'xterm.revealInFolder': 'Ir para o arquivo na pasta',
+  'xterm.openPreview': 'Abrir prévia no Daedalus',
   'xterm.toastRevealFolderFail': 'Não foi possível abrir a pasta',
   'term.wslBadgeLabel': 'Rodando dentro do WSL · {distro}',
   'term.wslPick': 'WSL',
@@ -3189,7 +3194,8 @@ export const ptBR: Record<MessageKey, string> = {
   'prefs.categoryTutorials': 'Tutoriais',
   'prefs.categoryTutorialsDesc': 'Vídeos que mostram a Daedalus em uso real',
   'tutorials.videosTitle': 'Vídeos',
-  'tutorials.videosDesc': 'Veja como orquestrar agentes com a Daedalus, aqui mesmo nas Preferências.',
+  'tutorials.videosDesc':
+    'Veja como orquestrar agentes com a Daedalus, aqui mesmo nas Preferências.',
   'tutorials.play': 'Reproduzir {title}',
   'tutorials.openYoutube': 'Abrir no YouTube',
   'tutorials.channel': 'Mais no canal do YouTube',
@@ -3248,7 +3254,8 @@ export const ptBR: Record<MessageKey, string> = {
   'prefs.aboutOpenPullRequest': 'Abrir um pull request',
   'prefs.aboutContributingGuide': 'Guia de contribuição',
   'prefs.aboutInfoTitle': 'Informações',
-  'prefs.aboutInfoDesc': 'Licença, privacidade, código-fonte e onde o Daedalus guarda seus arquivos.',
+  'prefs.aboutInfoDesc':
+    'Licença, privacidade, código-fonte e onde o Daedalus guarda seus arquivos.',
   'prefs.aboutLicense': 'Licença',
   'prefs.aboutPrivacy': 'Privacidade',
   'prefs.aboutPrivacyAction': 'Como o Daedalus trata seus dados',
@@ -4026,7 +4033,8 @@ export const ptBR: Record<MessageKey, string> = {
   'router9.externalMissing': 'Nenhum 9router encontrado no seu PATH',
   'router9.externalDetected':
     'Você já tem um 9router no PATH. Escolha "A minha instalação" para usar ele em vez de uma segunda cópia.',
-  'router9.fallbackManaged': 'A sua instalação sumiu, então a cópia instalada pelo Daedalus é usada.',
+  'router9.fallbackManaged':
+    'A sua instalação sumiu, então a cópia instalada pelo Daedalus é usada.',
   'router9.fallbackExternal':
     'A cópia instalada pelo Daedalus sumiu, então a sua instalação é usada.',
   'router9.installForMe': 'Instalar pra mim',

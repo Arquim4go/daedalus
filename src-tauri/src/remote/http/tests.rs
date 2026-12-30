@@ -83,7 +83,7 @@ fn resolves_relative_and_shared_root_remote_files() {
     let resolved_bare = super::api::resolve_remote_file_path("classes.png", &cwd_str, &[]);
     assert_eq!(resolved_bare, img_path);
 
-    let extracted = super::api::extract_verified_images(
+    let extracted = super::api::extract_verified_media(
         &format!(
             "Ficou pronto: [Coroa](<{}>) e tambem `classes.png`.",
             img_path.to_string_lossy()
@@ -96,6 +96,10 @@ fn resolves_relative_and_shared_root_remote_files() {
         extracted[0].get("name").and_then(|v| v.as_str()),
         Some("classes.png")
     );
+
+    let encoded_path = img_path.to_string_lossy().replace(' ', "%20");
+    let resolved_encoded = super::api::resolve_remote_file_path(&encoded_path, &cwd_str, &[]);
+    assert_eq!(resolved_encoded, img_path);
 
     let _ = std::fs::remove_dir_all(&temp);
 }

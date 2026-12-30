@@ -482,10 +482,13 @@ export const zhCN: Partial<Record<MessageKey, string>> = {
   'remote.pairingOpenAction': '打开配对窗口',
   'remote.pairingClose': '关闭窗口',
   'remote.tunnelStartingHint': '正在启动 Cloudflare 安全隧道… 二维码将在几秒钟后显示。',
-  'remote.tunnelVerifyingHint': '正在验证 Cloudflare 隧道 DNS 传播… 链接可公开访问后将立即显示二维码。',
+  'remote.tunnelVerifyingHint':
+    '正在验证 Cloudflare 隧道 DNS 传播… 链接可公开访问后将立即显示二维码。',
   'remote.tunnelRetryAction': '重新连接隧道',
-  'remote.descriptionTunnel': '在任何网络（Wi-Fi 或 4G/5G）下用手机扫描此二维码即可打开 Daedalus Remote。',
-  'remote.securityNoteTunnel': '禁用会断开所有已配对设备。外部流量通过 Cloudflare Tunnel 使用 HTTPS/TLS 加密传输。',
+  'remote.descriptionTunnel':
+    '在任何网络（Wi-Fi 或 4G/5G）下用手机扫描此二维码即可打开 Daedalus Remote。',
+  'remote.securityNoteTunnel':
+    '禁用会断开所有已配对设备。外部流量通过 Cloudflare Tunnel 使用 HTTPS/TLS 加密传输。',
   'remote.copyPairingUrl': '复制配对链接',
   'remote.copiedPairingUrl': '链接已复制',
   'remote.readOnly': '只读',
@@ -610,7 +613,8 @@ export const zhCN: Partial<Record<MessageKey, string>> = {
   'prefs.accountVaultReconnect': '重新连接',
   'prefs.accountVaultUsedBy': '正在使用：{agents}',
   'prefs.accountVaultNoAgents': '无活动智能体',
-  'prefs.accountVaultDisconnectedAlert': '{provider} 账号 {account} 会话已过期，请在设置 → 账号中重新连接。',
+  'prefs.accountVaultDisconnectedAlert':
+    '{provider} 账号 {account} 会话已过期，请在设置 → 账号中重新连接。',
   'chatMode.resumeExternal': '恢复现有对话（Claude / Codex）',
   'chatMode.resumeExternalLoading': '正在加载历史对话...',
   'chatMode.resumeExternalEmpty': '此文件夹未找到先前的 Claude 或 Codex 对话。',
@@ -1119,7 +1123,8 @@ export const zhCN: Partial<Record<MessageKey, string>> = {
   'prefs.customAgentFlag': '无限制标志（可选）',
   'prefs.customAgentFlagHint': '无限制模式下附加的单个标志，例如 --allow-all。',
   'prefs.customAgentConfigDir': '配置目录（CLAUDE_CONFIG_DIR，可选）',
-  'prefs.customAgentConfigDirHint': '将登录和会话状态隔离到此文件夹（适合同时运行多个 Claude 账号）。',
+  'prefs.customAgentConfigDirHint':
+    '将登录和会话状态隔离到此文件夹（适合同时运行多个 Claude 账号）。',
   'prefs.customAgentAccent': '强调色',
   'prefs.customAgentIcon': '图标',
   'prefs.customAgentIconGeneric': '通用',
@@ -1781,6 +1786,7 @@ export const zhCN: Partial<Record<MessageKey, string>> = {
   'chatMode.loadOlderMessages': '加载前 {count} 条',
   'chatMode.loadAllMessages': '显示全部',
   'xterm.revealInFolder': '在文件夹中显示',
+  'xterm.openPreview': '在 Daedalus 中预览',
   'xterm.toastRevealFolderFail': '无法打开文件夹',
   'term.wslBadgeLabel': '在 WSL 中运行 · {distro}',
   'term.wslPick': 'WSL',
@@ -1909,7 +1915,8 @@ export const zhCN: Partial<Record<MessageKey, string>> = {
   'mod.waitingMoreSamples': '正在等待更多样本...',
   'mod.memoryAnalyticsTitle': '内存分析',
   'mod.health.normal.title': '内存状况良好',
-  'mod.health.normal.body': 'Windows 有 {available} 可用，共 {total}。Daedalus 不会自动关闭标签页。',
+  'mod.health.normal.body':
+    'Windows 有 {available} 可用，共 {total}。Daedalus 不会自动关闭标签页。',
   'mod.health.warning.title': '可用内存正在变低',
   'mod.health.warning.body':
     'Windows 有 {available} 可用，共 {total}。在打开更多之前，请查看下面最大的运行时。',
@@ -2851,7 +2858,8 @@ export const zhCN: Partial<Record<MessageKey, string>> = {
   'sync.account.deleted': '账户已删除。',
   'sync.account.signOut': '退出登录',
   'sync.file.title': '文件',
-  'sync.file.desc': '用 .Daedalus 文件迁移偏好设置、项目设置和 MCP 配置。无需账户，且从不包含密钥。',
+  'sync.file.desc':
+    '用 .Daedalus 文件迁移偏好设置、项目设置和 MCP 配置。无需账户，且从不包含密钥。',
   'sync.file.export': '导出',
   'sync.file.import': '导入',
   'sync.file.filter': 'Daedalus 导出文件',
@@ -3304,7 +3312,8 @@ export const zhCN: Partial<Record<MessageKey, string>> = {
   'mcp.errCliTimeout': '{agent} CLI 在 45 秒内未响应，检查已停止。',
   'mcp.errCliFailed': '无法启动 {agent} CLI。',
   'mcp.managedByDaedalus': '由 Daedalus 管理',
-  'mcp.managedByDaedalusHint': 'Daedalus 会自行写入和更新此服务器，因此不能在此处复制、切换或删除。',
+  'mcp.managedByDaedalusHint':
+    'Daedalus 会自行写入和更新此服务器，因此不能在此处复制、切换或删除。',
   'mcp.notInstalled': '未安装',
   'mcp.sseCodexUnsupported':
     'Codex 只能连接可流式传输的 HTTP 服务器，因此无法将 SSE 服务器复制到 Codex。',

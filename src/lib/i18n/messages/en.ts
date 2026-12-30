@@ -265,7 +265,8 @@ export const en = {
   'remote.title': 'Remote control',
   'remote.enabled': 'Remote control is available',
   'remote.disabled': 'Remote control is turned off',
-  'remote.description': 'Scan this QR code from a phone on the same network to open Daedalus Remote.',
+  'remote.description':
+    'Scan this QR code from a phone on the same network to open Daedalus Remote.',
   'remote.disabledDescription': 'No phone can connect while this feature is turned off.',
   'remote.statusOn': 'On',
   'remote.statusOff': 'Off',
@@ -673,7 +674,8 @@ export const en = {
   'prefs.localAccounts': 'Local accounts',
   'prefs.localAccountsDesc': 'Switch between profiles with independent projects and preferences.',
   'prefs.accountVault': 'Account Vault',
-  'prefs.accountVaultDesc': 'All Claude Code and Codex accounts with live quota and quick creation.',
+  'prefs.accountVaultDesc':
+    'All Claude Code and Codex accounts with live quota and quick creation.',
   'prefs.accountVaultAddClaude': 'New Claude account',
   'prefs.accountVaultStatusConnected': 'Connected',
   'prefs.accountVaultStatusExpired': 'Session expired',
@@ -681,10 +683,12 @@ export const en = {
   'prefs.accountVaultReconnect': 'Reconnect',
   'prefs.accountVaultUsedBy': 'Active in: {agents}',
   'prefs.accountVaultNoAgents': 'No active agents',
-  'prefs.accountVaultDisconnectedAlert': '{provider} session expired for {account}. Reconnect in Settings → Account.',
+  'prefs.accountVaultDisconnectedAlert':
+    '{provider} session expired for {account}. Reconnect in Settings → Account.',
   'chatMode.resumeExternal': 'Resume existing Claude / Codex session',
   'chatMode.resumeExternalLoading': 'Loading external sessions...',
-  'chatMode.resumeExternalEmpty': 'No previous Claude or Codex conversations found for this folder.',
+  'chatMode.resumeExternalEmpty':
+    'No previous Claude or Codex conversations found for this folder.',
   'chatMode.sidebarTitle': 'Conversations',
   'chatMode.sidebarToggle': 'Toggle conversations sidebar',
   'chatMode.sidebarSearch': 'Filter conversations...',
@@ -1727,7 +1731,8 @@ export const en = {
   'whatsNew.v130.note6':
     'Projects sidebar reorganized: pinned active project card, colored monograms, and a live activity indicator.',
   'whatsNew.v130.note7': 'YOLO mode became a one-click control in the Add AI modal.',
-  'whatsNew.v130.note8': 'Experimental window opacity control, to see the desktop through Daedalus.',
+  'whatsNew.v130.note8':
+    'Experimental window opacity control, to see the desktop through Daedalus.',
   'rightSidebar.backToTodo': 'Back to Todo',
   'rightSidebar.markdownError': 'Could not load Markdown',
   'rightSidebar.navigation': 'Right sidebar navigation',
@@ -2123,6 +2128,7 @@ export const en = {
   'chatMode.loadOlderMessages': 'Load +{count} older',
   'chatMode.loadAllMessages': 'Show all',
   'xterm.revealInFolder': 'Show in folder',
+  'xterm.openPreview': 'Open preview in Daedalus',
   'xterm.toastRevealFolderFail': 'Could not open folder',
   'term.wslBadgeLabel': 'Running inside WSL · {distro}',
   'term.wslPick': 'WSL',
@@ -3233,7 +3239,8 @@ export const en = {
   'sync.github.confirmPull':
     'Downloading replaces your local projects and stats with the Gist copy. Continue?',
   'sync.legacy.title': 'GitHub Gist (legacy)',
-  'sync.legacy.desc': 'Gist sync is being retired. Download your data once, then use Daedalus Cloud.',
+  'sync.legacy.desc':
+    'Gist sync is being retired. Download your data once, then use Daedalus Cloud.',
   'sync.cloud.title': 'Daedalus Cloud',
   'sync.cloud.freeDesc':
     'Sign in with GitHub to sync preferences, plugins, project settings, and MCP servers and skills across your machines. Free.',
@@ -3402,7 +3409,8 @@ export const en = {
 
   /* ---- resource supervisor ---- */
   'resource.warning.title': 'Memory use is rising',
-  'resource.warning.body': 'Daedalus is using about {total} MB. Hidden idle runtimes may be parked.',
+  'resource.warning.body':
+    'Daedalus is using about {total} MB. Hidden idle runtimes may be parked.',
   'resource.critical.title': 'Memory budget reached',
   'resource.critical.body':
     'Daedalus is using about {total} MB. New runtimes are paused until memory recovers.',
@@ -4312,8 +4320,10 @@ export const en = {
     'The planner found {providers} providers and built {profiles} profiles; you approved them on {date}.',
   'playbooks.usageTitle': 'Usage',
   'playbooks.usagePillTitle': '{provider}: {detail}',
-  'playbooks.usageSimulatedTitle': '{provider}: {detail}. Daedalus does not read this yet; simulated',
-  'playbooks.unreadNote': 'Daedalus does not read this usage yet; the values below are a simulation.',
+  'playbooks.usageSimulatedTitle':
+    '{provider}: {detail}. Daedalus does not read this yet; simulated',
+  'playbooks.unreadNote':
+    'Daedalus does not read this usage yet; the values below are a simulation.',
   'playbooks.stateLow': 'low',
   'playbooks.stateSpare': 'spare',
   'playbooks.resets': 'resets',

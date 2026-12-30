@@ -12,7 +12,10 @@ describe('pickBestAccountByQuota', () => {
   it('picks the account with the lowest peak utilization below 95%', () => {
     expect(
       pickBestAccountByQuota(accounts, [
-        { configDir: '', usage: { five_hour: { utilization: 62 }, seven_day: { utilization: 40 } } },
+        {
+          configDir: '',
+          usage: { five_hour: { utilization: 62 }, seven_day: { utilization: 40 } },
+        },
         {
           configDir: 'D:\\ClaudeContas\\conta-2',
           usage: { five_hour: { utilization: 12 }, seven_day: { utilization: 18 } },

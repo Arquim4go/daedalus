@@ -32,10 +32,12 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url)
-  if (event.request.method !== 'GET' || url.pathname.startsWith('/api/') || url.pathname === '/ws') {
+  if (
+    event.request.method !== 'GET' ||
+    url.pathname.startsWith('/api/') ||
+    url.pathname === '/ws'
+  ) {
     return
   }
-  event.respondWith(
-    fetch(event.request).catch(() => caches.match(event.request)),
-  )
+  event.respondWith(fetch(event.request).catch(() => caches.match(event.request)))
 })

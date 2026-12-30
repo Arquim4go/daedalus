@@ -1,7 +1,7 @@
 use std::io::{BufRead, BufReader};
 use std::net::UdpSocket;
 use std::path::PathBuf;
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Stdio};
 use std::sync::{mpsc, Arc};
 use std::thread;
 use std::time::Duration;
@@ -76,14 +76,13 @@ fn ensure_tunnel_ssh_key() -> Option<PathBuf> {
         return Some(key_path);
     }
     let keygen = find_ssh_keygen_cli()?;
-    let mut cmd = Command::new(keygen);
+    let mut cmd = crate::process::child_env::command(keygen);
     cmd.args(["-t", "ed25519", "-N", ""])
         .arg("-f")
         .arg(&key_path)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
-    apply_no_window(&mut cmd);
     let status = cmd.status().ok()?;
     (status.success() && key_path.is_file()).then_some(key_path)
 }
@@ -153,21 +152,8 @@ pub(crate) fn start_tunnel(port: u16, hub: Arc<RemoteHub>, generation: u64) -> R
     Ok(())
 }
 
-fn apply_no_window(cmd: &mut Command) {
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        cmd.creation_flags(CREATE_NO_WINDOW);
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = cmd;
-    }
-}
-
 fn spawn_cloudflared_process(exe: &PathBuf, port: u16) -> Result<Child, String> {
-    let mut cmd = Command::new(exe);
+    let mut cmd = crate::process::child_env::command(exe);
     cmd.args([
         "tunnel",
         "--url",
@@ -179,13 +165,12 @@ fn spawn_cloudflared_process(exe: &PathBuf, port: u16) -> Result<Child, String> 
     .stdin(Stdio::null())
     .stdout(Stdio::piped())
     .stderr(Stdio::piped());
-    apply_no_window(&mut cmd);
     cmd.spawn()
         .map_err(|err| format!("Failed to start cloudflared tunnel: {err}"))
 }
 
 fn spawn_ssh_pinggy_process(exe: &PathBuf, port: u16) -> Result<Child, String> {
-    let mut cmd = Command::new(exe);
+    let mut cmd = crate::process::child_env::command(exe);
     cmd.args(["-T", "-p", "443"]);
     if let Some(key_path) = ensure_tunnel_ssh_key() {
         cmd.arg("-i").arg(key_path);
@@ -200,7 +185,9 @@ fn spawn_ssh_pinggy_process(exe: &PathBuf, port: u16) -> Result<Child, String> {
         "-o",
         "ConnectTimeout=10",
         "-o",
-        "ServerAliveInterval=25",
+        "TCPKeepAlive=yes",
+        "-o",
+        "ServerAliveInterval=15",
         "-o",
         "ServerAliveCountMax=3",
         "-o",
@@ -211,7 +198,6 @@ fn spawn_ssh_pinggy_process(exe: &PathBuf, port: u16) -> Result<Child, String> {
     .stdin(Stdio::null())
     .stdout(Stdio::piped())
     .stderr(Stdio::piped());
-    apply_no_window(&mut cmd);
     cmd.spawn()
         .map_err(|err| format!("Failed to start high-speed OpenSSH fallback tunnel: {err}"))
 }

@@ -1,5 +1,42 @@
 use super::*;
 
+fn percent_decode_str(input: &str) -> String {
+    let bytes = input.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            let h1 = (bytes[i + 1] as char).to_digit(16);
+            let h2 = (bytes[i + 2] as char).to_digit(16);
+            if let (Some(a), Some(b)) = (h1, h2) {
+                out.push(((a << 4) | b) as u8);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+fn strip_line_col_suffix(path: &str) -> &str {
+    if let Some(colon) = path.rfind(':') {
+        let tail = &path[colon + 1..];
+        if !tail.is_empty() && tail.chars().all(|c| c.is_ascii_digit()) {
+            let before = &path[..colon];
+            if let Some(colon2) = before.rfind(':') {
+                let tail2 = &before[colon2 + 1..];
+                if !tail2.is_empty() && tail2.chars().all(|c| c.is_ascii_digit()) {
+                    return &before[..colon2];
+                }
+            }
+            return before;
+        }
+    }
+    path
+}
+
 pub(super) fn resolve_remote_file_path(
     raw_path: &str,
     cwd: &str,
@@ -11,8 +48,11 @@ pub(super) fn resolve_remote_file_path(
         .or_else(|| raw_path.trim().strip_prefix("file://"))
         .unwrap_or(raw_path.trim());
     let cleaned = cleaned.split('#').next().unwrap_or(cleaned);
-    let candidate = std::path::PathBuf::from(cleaned);
-    let rel_candidate = std::path::PathBuf::from(cleaned.trim_start_matches(['/', '\\']));
+    let cleaned = cleaned.split('?').next().unwrap_or(cleaned);
+    let decoded = percent_decode_str(cleaned);
+    let normalized = strip_line_col_suffix(&decoded);
+    let candidate = std::path::PathBuf::from(normalized);
+    let rel_candidate = std::path::PathBuf::from(normalized.trim_start_matches(['/', '\\']));
     let probe_base = |base: &std::path::Path, max_ancestors: usize| -> Option<std::path::PathBuf> {
         for cand in [&candidate, &rel_candidate] {
             let direct = base.join(cand);
@@ -132,14 +172,19 @@ fn search_file_under_bases(
     None
 }
 
-fn is_image_ext_candidate(s: &str) -> bool {
+fn media_kind_for_ext(s: &str) -> Option<&'static str> {
     let base = s.split(['?', '#']).next().unwrap_or(s).trim();
-    let lower = base.to_ascii_lowercase();
-    [
-        ".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".svg", ".ico",
-    ]
-    .iter()
-    .any(|ext| lower.ends_with(ext))
+    let base = strip_line_col_suffix(base);
+    let ext = base.rsplit('.').next()?.to_ascii_lowercase();
+    match ext.as_str() {
+        "png" | "jpg" | "jpeg" | "webp" | "gif" | "bmp" | "svg" | "ico" => Some("image"),
+        "mp4" | "webm" | "mov" | "m4v" | "mkv" | "avi" | "ogv" => Some("video"),
+        "mp3" | "wav" | "ogg" | "m4a" | "flac" | "aac" => Some("audio"),
+        "pdf" | "txt" | "md" | "log" | "csv" | "json" | "html" | "htm" | "zip" | "7z" | "rar"
+        | "ts" | "tsx" | "js" | "jsx" | "py" | "rs" | "lua" | "css" | "toml" | "yaml" | "yml"
+        | "xml" | "sql" | "sh" => Some("file"),
+        _ => None,
+    }
 }
 
 fn is_blocked_remote_path(path: &std::path::Path) -> bool {
@@ -159,7 +204,7 @@ fn is_blocked_remote_path(path: &std::path::Path) -> bool {
     .any(|needle| lower.contains(needle))
 }
 
-pub(super) fn extract_verified_images(
+pub(super) fn extract_verified_media(
     text: &str,
     cwd: &str,
     shared_roots: &[String],
@@ -174,7 +219,7 @@ pub(super) fn extract_verified_images(
             && !trimmed.starts_with("http://")
             && !trimmed.starts_with("https://")
             && !trimmed.starts_with("data:")
-            && is_image_ext_candidate(trimmed)
+            && media_kind_for_ext(trimmed).is_some()
         {
             raw_candidates.push(trimmed.to_string());
         }
@@ -213,17 +258,38 @@ pub(super) fn extract_verified_images(
             continue;
         }
         let path_str = resolved.to_string_lossy().into_owned();
+        let Some(kind) = media_kind_for_ext(&path_str) else {
+            continue;
+        };
+        let ext = resolved
+            .extension()
+            .and_then(|s| s.to_str())
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        let size = std::fs::metadata(&resolved).map(|m| m.len()).unwrap_or(0);
         let name = resolved
             .file_name()
             .and_then(|n| n.to_str())
             .unwrap_or(&cand)
             .to_string();
         out.push(json!({
+            "kind": kind,
             "path": path_str,
             "name": name,
+            "ext": ext,
+            "size": size,
         }));
     }
     out
+}
+
+fn split_verified_media(items: Vec<Value>) -> (Vec<Value>, Vec<Value>) {
+    let images = items
+        .iter()
+        .filter(|v| v.get("kind").and_then(Value::as_str) == Some("image"))
+        .cloned()
+        .collect();
+    (images, items)
 }
 
 fn fnv1a_64(bytes: &[u8]) -> u64 {
@@ -298,6 +364,76 @@ fn chat_conversation_meta(app: &AppHandle, conv_id: &str) -> (String, String) {
     (agent, cwd)
 }
 
+fn cached_latest_github_release() -> Option<Value> {
+    use std::sync::{Mutex, OnceLock};
+    use std::time::{Duration, Instant};
+
+    static CACHE: OnceLock<Mutex<Option<(Instant, Option<Value>)>>> = OnceLock::new();
+    let lock = CACHE.get_or_init(|| Mutex::new(None));
+    if let Ok(guard) = lock.lock() {
+        if let Some((at, ref val)) = *guard {
+            if at.elapsed() < Duration::from_secs(900) {
+                return val.clone();
+            }
+        }
+    }
+
+    let fetched = (|| -> Option<Value> {
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .ok()?;
+        rt.block_on(async {
+            let client = reqwest::Client::builder()
+                .timeout(Duration::from_secs(4))
+                .build()
+                .ok()?;
+            let resp = client
+                .get("https://api.github.com/repos/Arquim4go/daedalus/releases/latest")
+                .header("Accept", "application/vnd.github+json")
+                .header("User-Agent", concat!("Daedalus/", env!("CARGO_PKG_VERSION")))
+                .send()
+                .await
+                .ok()?;
+            if !resp.status().is_success() {
+                return None;
+            }
+            let rel: Value = resp.json().await.ok()?;
+            let tag = rel.get("tag_name").and_then(Value::as_str)?.trim();
+            let version = tag.strip_prefix('v').unwrap_or(tag).to_string();
+            let apk_url = rel
+                .get("assets")
+                .and_then(Value::as_array)
+                .and_then(|assets| {
+                    assets.iter().find_map(|a| {
+                        let name = a.get("name").and_then(Value::as_str)?;
+                        name.ends_with(".apk")
+                            .then(|| a.get("browser_download_url").and_then(Value::as_str))
+                            .flatten()
+                    })
+                })
+                .unwrap_or("https://github.com/Arquim4go/daedalus/releases/latest/download/daedalus-mobile.apk")
+                .to_string();
+            let release_url = rel
+                .get("html_url")
+                .and_then(Value::as_str)
+                .unwrap_or("https://github.com/Arquim4go/daedalus/releases/latest")
+                .to_string();
+            Some(json!({
+                "tag": tag,
+                "version": version,
+                "apkUrl": apk_url,
+                "releaseUrl": release_url,
+            }))
+        })
+    })();
+
+    if let Ok(mut guard) = lock.lock() {
+        *guard = Some((Instant::now(), fetched.clone()));
+    }
+    fetched
+}
+
 pub(super) fn handle_api(
     stream: &mut TcpStream,
     app: &AppHandle,
@@ -307,6 +443,7 @@ pub(super) fn handle_api(
     session_id: usize,
     method: &str,
     target: &str,
+    head: &str,
     body: &[u8],
 ) -> Result<(), String> {
     let path = target.split('?').next().unwrap_or("/");
@@ -321,6 +458,8 @@ pub(super) fn handle_api(
                 "readOnly": info.read_only,
                 "allowShellInput": info.allow_shell_input,
                 "sessionExpirySecs": info.session_expiry_secs,
+                "appVersion": env!("CARGO_PKG_VERSION"),
+                "latestRelease": cached_latest_github_release(),
             })
             .to_string(),
         );
@@ -510,14 +649,33 @@ pub(super) fn handle_api(
             "svg" => "image/svg+xml",
             "bmp" => "image/bmp",
             "ico" => "image/x-icon",
+            "mp4" => "video/mp4",
+            "webm" => "video/webm",
+            "mov" => "video/quicktime",
+            "m4v" => "video/x-m4v",
+            "mkv" => "video/x-matroska",
+            "avi" => "video/x-msvideo",
+            "ogv" => "video/ogg",
+            "mp3" => "audio/mpeg",
+            "wav" => "audio/wav",
+            "ogg" => "audio/ogg",
+            "m4a" => "audio/mp4",
+            "flac" => "audio/flac",
+            "aac" => "audio/aac",
             "pdf" => "application/pdf",
+            "zip" => "application/zip",
+            "7z" => "application/x-7z-compressed",
+            "rar" => "application/vnd.rar",
             "json" => "application/json; charset=utf-8",
             "html" | "htm" => "text/html; charset=utf-8",
             "md" | "txt" | "log" | "csv" | "ts" | "tsx" | "js" | "jsx" | "rs" | "css" | "py"
-            | "lua" | "toml" | "yaml" | "yml" => "text/plain; charset=utf-8",
+            | "lua" | "toml" | "yaml" | "yml" | "xml" | "sql" | "sh" => {
+                "text/plain; charset=utf-8"
+            }
             _ => "application/octet-stream",
         };
-        return respond_cached_file_bytes(stream, 200, content_type, &bytes);
+        let range_header = header_value(head, "range");
+        return respond_cached_file_bytes_range(stream, content_type, &bytes, range_header.as_deref());
     }
     if path == "/api/scrollback" {
         let id = query_value(target, "id").ok_or_else(|| "Missing PTY id".to_string())?;
@@ -586,37 +744,56 @@ pub(super) fn handle_api(
                         .cloned()
                         .unwrap_or_default();
                     if !text.is_empty() || !attachments.is_empty() {
-                        let images = extract_verified_images(text, &conv_cwd, &shared_roots);
+                        let (images, media) =
+                            split_verified_media(extract_verified_media(text, &conv_cwd, &shared_roots));
                         messages.push(json!({
                             "role": "user",
                             "text": text,
                             "attachments": attachments,
                             "images": images,
+                            "media": media,
                         }));
                     }
                 } else if role == "assistant" {
                     let mut parts = Vec::new();
+                    let mut media_scan_parts = Vec::new();
                     for block in item
                         .get("blocks")
                         .and_then(Value::as_array)
                         .into_iter()
                         .flatten()
                     {
-                        if block.get("kind").and_then(Value::as_str) == Some("text") {
+                        let kind = block.get("kind").and_then(Value::as_str).unwrap_or("");
+                        if kind == "text" {
                             if let Some(t) = block.get("text").and_then(Value::as_str) {
                                 if !t.trim().is_empty() {
                                     parts.push(t);
+                                    media_scan_parts.push(t.to_string());
+                                }
+                            }
+                        } else {
+                            for key in ["path", "filePath", "text", "output", "input", "summary"] {
+                                if let Some(v) = block.get(key).and_then(Value::as_str) {
+                                    if !v.trim().is_empty() {
+                                        media_scan_parts.push(v.to_string());
+                                    }
                                 }
                             }
                         }
                     }
                     let text = parts.join("\n\n");
-                    if !text.trim().is_empty() {
-                        let images = extract_verified_images(&text, &conv_cwd, &shared_roots);
+                    let scan_blob = media_scan_parts.join("\n");
+                    let (images, media) = split_verified_media(extract_verified_media(
+                        &scan_blob,
+                        &conv_cwd,
+                        &shared_roots,
+                    ));
+                    if !text.trim().is_empty() || !media.is_empty() {
                         messages.push(json!({
                             "role": "assistant",
                             "text": text,
                             "images": images,
+                            "media": media,
                         }));
                     }
                 }
@@ -678,9 +855,14 @@ pub(super) fn handle_api(
                             if role == "assistant" || role == "user" {
                                 let text = msg.get("text").and_then(Value::as_str).unwrap_or("");
                                 if !text.is_empty() {
-                                    let imgs = extract_verified_images(text, &tab.cwd, &shared_roots);
+                                    let (imgs, media) = split_verified_media(
+                                        extract_verified_media(text, &tab.cwd, &shared_roots),
+                                    );
                                     if !imgs.is_empty() {
                                         msg["images"] = Value::Array(imgs);
+                                    }
+                                    if !media.is_empty() {
+                                        msg["media"] = Value::Array(media);
                                     }
                                 }
                             }

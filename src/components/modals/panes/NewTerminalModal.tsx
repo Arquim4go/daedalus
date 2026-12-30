@@ -303,7 +303,8 @@ export function NewTerminalModal() {
         runAsAdmin: type === 'shell' && !orchestrating && runAsAdmin,
         runtimeProfile: defaultRuntimeProfile,
         useRouter9: routingAvailable && useRouter9,
-        claudeConfigDir: !isShellAgentType(type) && selectedAccountDir ? selectedAccountDir : undefined,
+        claudeConfigDir:
+          !isShellAgentType(type) && selectedAccountDir ? selectedAccountDir : undefined,
         isOrchestrator: orchestrating,
       },
     }
@@ -325,7 +326,9 @@ export function NewTerminalModal() {
       const finalCwd = cwd.trim() || inheritedCwd
       let gridId: string | undefined = selectedGridId
       if (selectedGridId === NEW_GRID) {
-        const created = useProjectsStore.getState().createProjectGrid(context.projectId, newGridName)
+        const created = useProjectsStore
+          .getState()
+          .createProjectGrid(context.projectId, newGridName)
         if (!created) {
           setGridError(t('projectGrid.invalidName'))
           return
@@ -342,8 +345,18 @@ export function NewTerminalModal() {
         flag?: string
         claudeConfigDir?: string
       }> = [
-        { type: 'claude', name: 'Claude 1', flag: unrestricted.claude ? claudeFlag : undefined, claudeConfigDir: c1Dir },
-        { type: 'claude', name: 'Claude 2', flag: unrestricted.claude ? claudeFlag : undefined, claudeConfigDir: c2Dir },
+        {
+          type: 'claude',
+          name: 'Claude 1',
+          flag: unrestricted.claude ? claudeFlag : undefined,
+          claudeConfigDir: c1Dir,
+        },
+        {
+          type: 'claude',
+          name: 'Claude 2',
+          flag: unrestricted.claude ? claudeFlag : undefined,
+          claudeConfigDir: c2Dir,
+        },
         { type: 'codex', name: 'Codex', flag: unrestricted.codex ? codexFlag : undefined },
       ]
       for (const m of members) {
@@ -616,8 +629,7 @@ export function NewTerminalModal() {
                     className={styles.fieldAction}
                     onClick={() => {
                       const dirs = agentAccounts.map((a) => a.configDir)
-                      const req =
-                        type === 'codex' ? codexMultiUsage(dirs) : claudeMultiUsage(dirs)
+                      const req = type === 'codex' ? codexMultiUsage(dirs) : claudeMultiUsage(dirs)
                       void req
                         .then((usages) => {
                           const best = pickBestAccountByQuota(agentAccounts, usages)

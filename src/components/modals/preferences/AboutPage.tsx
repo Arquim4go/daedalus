@@ -114,7 +114,9 @@ function VersionSection({ version }: { version: string }) {
             <div className={about.versionCardCopy}>
               <strong>Daedalus</strong>
               <span>
-                {tauriVersion ? `com.arquimago.daedalus · Tauri ${tauriVersion}` : 'com.arquimago.daedalus'}
+                {tauriVersion
+                  ? `com.arquimago.daedalus · Tauri ${tauriVersion}`
+                  : 'com.arquimago.daedalus'}
               </span>
             </div>
           </div>

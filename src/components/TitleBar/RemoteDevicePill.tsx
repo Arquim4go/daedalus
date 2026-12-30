@@ -35,7 +35,7 @@ export function RemoteDevicePill({ activeRef }: Props) {
     try {
       const info = await remoteControlInfo()
       if (!isCancelled()) {
-        setRemoteConnectedDevices(info.connected_devices)
+        setRemoteConnectedDevices(info.online_devices)
         setRemoteBackendEnabled(info.enabled)
       }
     } catch {

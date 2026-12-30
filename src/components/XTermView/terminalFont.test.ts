@@ -10,7 +10,9 @@ import {
 describe('terminal font', () => {
   it('puts the bundled fonts ahead of any system font', () => {
     expect(
-      TERMINAL_FONT_FAMILY.startsWith('"Caskaydia Cove Nerd Font Mono", "Daedalus Terminal Symbols"'),
+      TERMINAL_FONT_FAMILY.startsWith(
+        '"Caskaydia Cove Nerd Font Mono", "Daedalus Terminal Symbols"',
+      ),
     ).toBe(true)
     expect(TERMINAL_FONT_FAMILY.endsWith('monospace')).toBe(true)
   })

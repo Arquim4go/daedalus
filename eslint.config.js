@@ -17,6 +17,7 @@ export default tseslint.config(
     ignores: [
       'dist',
       'node_modules',
+      'mobile/**',
       'src-tauri',
       'src-tauri/target*/**',
       '.daedalus/**',

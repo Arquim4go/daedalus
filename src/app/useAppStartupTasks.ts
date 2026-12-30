@@ -4,6 +4,7 @@ import { intlLocale, translate } from '../lib/i18n'
 import { checkForUpdate } from '../lib/platform/updater'
 import {
   getLastCrashReport,
+  openInBrowser,
   orchestratorDefaultRuleSets,
   orchestratorSetRuleSets,
 } from '../lib/tauri'
@@ -36,7 +37,29 @@ export function useAppStartupTasks(hydrated: boolean): void {
     let cancelled = false
     void checkForUpdate()
       .then((info) => {
-        if (!cancelled) useUiStore.getState().setUpdateInfo(info)
+        if (cancelled) return
+        useUiStore.getState().setUpdateInfo(info)
+        if (info) {
+          const lang = useProjectsStore.getState().preferences.language
+          useUiStore.getState().pushToast({
+            title: translate(lang, 'prefs.updateAvailable', { version: info.version }),
+            body: info.releaseUrl
+              ? 'Clique para abrir a página de download.'
+              : translate(lang, 'prefs.updateAvailable', { version: info.version }),
+            actions: [
+              {
+                label: 'Baixar',
+                run: () => {
+                  if (info.releaseUrl) {
+                    void openInBrowser(info.releaseUrl)
+                  } else {
+                    useUiStore.getState().openModal_('updateAvailable')
+                  }
+                },
+              },
+            ],
+          })
+        }
       })
       .catch((error) => {
         console.error('[update] background check failed:', error)

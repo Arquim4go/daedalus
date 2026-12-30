@@ -7,7 +7,9 @@ export async function agentHooksEndpoint(): Promise<string> {
   return invoke('agent_hooks_endpoint')
 }
 
-export async function readClaudeAccountEmails(configDirs: string[]): Promise<Record<string, string>> {
+export async function readClaudeAccountEmails(
+  configDirs: string[],
+): Promise<Record<string, string>> {
   return invoke<Record<string, string>>('read_claude_account_emails', { configDirs })
 }
 

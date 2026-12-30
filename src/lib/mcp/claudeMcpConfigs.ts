@@ -130,12 +130,7 @@ export async function claudeLaunchExtras({
     orchestratorConfigPath(),
     // Tags the pane's hooks with its pty, so SessionStart/UserPromptSubmit keep it on the right
     // conversation; with the orchestrator on, the same file carries the subagent and tool hooks.
-    agentHooksSettingsPath(
-      ptyId,
-      wantOrchestrator,
-      undefined,
-      false,
-    ).catch(() => undefined),
+    agentHooksSettingsPath(ptyId, wantOrchestrator, undefined, false).catch(() => undefined),
   ])
   const mcpConfigPaths = [graphify, aiMemory, playwright, orchestratorPath].filter(
     (path): path is string => Boolean(path),

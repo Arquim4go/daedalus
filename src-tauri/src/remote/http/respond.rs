@@ -139,6 +139,53 @@ pub(super) fn respond_asset_bytes(
     )
 }
 
+pub(super) fn respond_cached_file_bytes_range(
+    stream: &mut TcpStream,
+    content_type: &str,
+    body: &[u8],
+    range_header: Option<&str>,
+) -> Result<(), String> {
+    let total = body.len();
+    if let Some(raw_range) = range_header {
+        if let Some(spec) = raw_range.trim().strip_prefix("bytes=") {
+            if let Some((start_str, end_str)) = spec.split_once('-') {
+                let start_opt = start_str.trim().parse::<usize>().ok();
+                let end_opt = end_str.trim().parse::<usize>().ok();
+                let (start, end) = match (start_opt, end_opt) {
+                    (Some(s), Some(e)) if s <= e && s < total => (s, e.min(total.saturating_sub(1))),
+                    (Some(s), None) if s < total => (s, total.saturating_sub(1)),
+                    (None, Some(suffix)) if suffix > 0 && total > 0 => {
+                        (total.saturating_sub(suffix), total - 1)
+                    }
+                    _ => (0, 0),
+                };
+                if total > 0 && start <= end && end < total {
+                    let slice = &body[start..=end];
+                    let header = format!(
+                        "HTTP/1.1 206 Partial Content\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nContent-Range: bytes {start}-{end}/{total}\r\nAccept-Ranges: bytes\r\nConnection: close\r\nCache-Control: private, max-age=300\r\nReferrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\n\r\n",
+                        slice.len()
+                    );
+                    let res = stream
+                        .write_all(header.as_bytes())
+                        .and_then(|_| stream.write_all(slice))
+                        .map_err(|e| e.to_string());
+                    let _ = stream.flush();
+                    let _ = stream.shutdown(std::net::Shutdown::Write);
+                    return res;
+                }
+            }
+        }
+    }
+    respond_bytes_with_limit(
+        stream,
+        200,
+        content_type,
+        body,
+        MAX_STATIC_ASSET,
+        "private, max-age=300",
+    )
+}
+
 pub(super) fn respond_cached_file_bytes(
     stream: &mut TcpStream,
     status: u16,
@@ -217,7 +264,7 @@ fn respond_bytes_with_limit(
         Some(compressed) => (compressed, "Content-Encoding: gzip\r\nVary: Accept-Encoding\r\n"),
         None => (body, ""),
     };
-    let response = format!("HTTP/1.1 {status} {reason}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\n{encoding_headers}Connection: close\r\nCache-Control: {cache_control}\r\nReferrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\nContent-Security-Policy: default-src 'self'; connect-src 'self' ws: wss:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; base-uri 'none'; frame-ancestors 'none'\r\n\r\n", wire_body.len());
+    let response = format!("HTTP/1.1 {status} {reason}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nAccept-Ranges: bytes\r\n{encoding_headers}Connection: close\r\nCache-Control: {cache_control}\r\nReferrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\nContent-Security-Policy: default-src 'self'; connect-src 'self' ws: wss:; img-src 'self' data: blob:; media-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; base-uri 'none'; frame-ancestors 'none'\r\n\r\n", wire_body.len());
     let write_res = stream
         .write_all(response.as_bytes())
         .and_then(|_| stream.write_all(wire_body))

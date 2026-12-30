@@ -204,14 +204,68 @@ async function readError(response) {
   }
 }
 
-async function api(path, options = {}) {
-  const response = await fetch(`${httpBase}${path}`, {
-    ...options,
-    headers: { ...(options.headers || {}), Authorization: `Bearer ${sessionToken}` },
+let tunnelFailStreak = 0
+let tunnelExpiredShown = false
+
+function showTunnelExpiredBanner() {
+  if (tunnelExpiredShown) return
+  tunnelExpiredShown = true
+  const existing = document.querySelector('#tunnel-expired-banner')
+  if (existing) return
+  const banner = document.createElement('div')
+  banner.id = 'tunnel-expired-banner'
+  banner.className = 'tunnel-expired-banner'
+  const isApk = Boolean(window.Capacitor) || /DaedalusMobileApp/i.test(navigator.userAgent)
+  banner.innerHTML = `<div class="tunnel-expired-copy"><strong>Conexão do túnel expirada</strong><span>O túnel externo atingiu o limite de tempo ou caiu.</span></div><div class="tunnel-expired-actions">${isApk ? '<button type="button" class="primary" data-rescan-qr>Escanear novo QR</button>' : ''}<button type="button" class="secondary" data-retry-tunnel>Reconectar</button></div>`
+  document.body.prepend(banner)
+  banner.querySelector('[data-rescan-qr]')?.addEventListener('click', () => {
+    window.location.href = 'https://localhost/'
   })
-  if (response.status === 401) throw new SessionError(await readError(response))
-  if (!response.ok) throw new Error(await readError(response))
-  return response.status === 204 ? null : response.json()
+  banner.querySelector('[data-retry-tunnel]')?.addEventListener('click', () => {
+    tunnelFailStreak = 0
+    tunnelExpiredShown = false
+    banner.remove()
+    scheduleReconnect(true)
+    void refreshWorkspace()
+  })
+}
+
+function clearTunnelExpiredBanner() {
+  tunnelFailStreak = 0
+  tunnelExpiredShown = false
+  document.querySelector('#tunnel-expired-banner')?.remove()
+}
+
+async function api(path, options = {}) {
+  const controller = new AbortController()
+  const timer = window.setTimeout(() => controller.abort(), 14_000)
+  try {
+    const response = await fetch(`${httpBase}${path}`, {
+      ...options,
+      signal: options.signal || controller.signal,
+      headers: { ...(options.headers || {}), Authorization: `Bearer ${sessionToken}` },
+    })
+    if (response.status === 401) throw new SessionError(await readError(response))
+    if (response.status === 502 || response.status === 504) {
+      tunnelFailStreak += 1
+      if (tunnelFailStreak >= 2) showTunnelExpiredBanner()
+      throw new Error(`Tunnel unavailable (${response.status})`)
+    }
+    if (!response.ok) throw new Error(await readError(response))
+    clearTunnelExpiredBanner()
+    return response.status === 204 ? null : response.json()
+  } catch (err) {
+    if (
+      !(err instanceof SessionError) &&
+      (err?.name === 'AbortError' || err instanceof TypeError)
+    ) {
+      tunnelFailStreak += 1
+      if (tunnelFailStreak >= 2) showTunnelExpiredBanner()
+    }
+    throw err
+  } finally {
+    window.clearTimeout(timer)
+  }
 }
 
 async function pair() {
@@ -279,6 +333,17 @@ async function refreshWorkspace() {
 
 function startRemoteLifecycle() {
   window.setInterval(() => void refreshWorkspace(), WORKSPACE_SYNC_MS)
+  // Keep tunnel NAT/idle timers alive while the app is open on mobile.
+  window.setInterval(() => {
+    if (!sessionToken || document.visibilityState === 'hidden') return
+    if (socket && socket.readyState === WebSocket.OPEN) {
+      try {
+        socket.send(JSON.stringify({ type: 'ping' }))
+      } catch {}
+    } else {
+      void api('/api/info').catch(() => {})
+    }
+  }, 25_000)
   window.addEventListener('online', () => {
     setConnectionState('connecting')
     scheduleReconnect(true)
@@ -971,8 +1036,12 @@ async function loadScrollback(ptyId) {
 }
 
 const IMAGE_EXT_RE = /\.(png|jpe?g|webp|gif|svg|bmp|ico)(?:[#?].*)?$/i
+const VIDEO_EXT_RE = /\.(mp4|webm|mov|m4v|mkv|avi|ogv)(?:[#?].*)?$/i
+const AUDIO_EXT_RE = /\.(mp3|wav|ogg|m4a|flac|aac)(?:[#?].*)?$/i
+const TEXT_PREVIEW_EXT_RE =
+  /\.(md|txt|log|json|csv|ts|tsx|js|jsx|py|rs|lua|css|html?|toml|ya?ml|xml|sql|sh)(?:[#?].*)?$/i
 const FILE_EXT_RE =
-  /\.(png|jpe?g|webp|gif|svg|bmp|ico|pdf|md|txt|log|json|html?|csv|zip|ts|tsx|js|jsx|py|rs|lua|css|toml|ya?ml)(?:[#?].*)?$/i
+  /\.(png|jpe?g|webp|gif|svg|bmp|ico|mp4|webm|mov|m4v|mkv|avi|ogv|mp3|wav|ogg|m4a|flac|aac|pdf|md|txt|log|json|html?|csv|zip|7z|rar|ts|tsx|js|jsx|py|rs|lua|css|toml|ya?ml|xml|sql|sh)(?:[#?].*)?$/i
 
 function activeRemoteCwd() {
   const current = findChat(selected)
@@ -1005,7 +1074,9 @@ function imageCacheKey(url) {
 }
 
 function remoteImageCardMarkup(rawPath, altLabel, renderedSet) {
-  const cleanPath = String(rawPath ?? '').replace(/&amp;/g, '&').trim()
+  const cleanPath = String(rawPath ?? '')
+    .replace(/&amp;/g, '&')
+    .trim()
   const shortName = cleanPath.split(/[/\\]/).pop() || cleanPath
   const baseName = shortName.toLowerCase()
   if (renderedSet) {
@@ -1171,14 +1242,85 @@ function isImagePath(p) {
   return IMAGE_EXT_RE.test(String(p ?? '').trim())
 }
 
+function isVideoPath(p) {
+  return VIDEO_EXT_RE.test(String(p ?? '').trim())
+}
+
+function isAudioPath(p) {
+  return AUDIO_EXT_RE.test(String(p ?? '').trim())
+}
+
+function isTextPreviewPath(p) {
+  return TEXT_PREVIEW_EXT_RE.test(String(p ?? '').trim())
+}
+
+function remoteVideoCardMarkup(rawPath, altLabel, renderedSet) {
+  const cleanPath = String(rawPath ?? '')
+    .replace(/&amp;/g, '&')
+    .trim()
+  const shortName = cleanPath.split(/[/\\]/).pop() || cleanPath
+  const baseName = shortName.toLowerCase()
+  if (renderedSet) {
+    renderedSet.add(cleanPath.toLowerCase())
+    if (baseName) renderedSet.add(baseName)
+  }
+  const url = /^https?:\/\//i.test(cleanPath) ? cleanPath : remoteFileUrl(cleanPath)
+  return `<div class="msg-media-card msg-video-card"><video class="msg-video" controls playsinline preload="metadata" src="${escapeHtml(url)}"></video><div class="msg-media-meta"><span class="msg-media-name">${escapeHtml(altLabel || shortName)}</span><a class="msg-media-open" href="${escapeHtml(url)}" target="_blank" rel="noopener">Abrir</a></div></div>`
+}
+
+function remoteAudioCardMarkup(rawPath, altLabel, renderedSet) {
+  const cleanPath = String(rawPath ?? '')
+    .replace(/&amp;/g, '&')
+    .trim()
+  const shortName = cleanPath.split(/[/\\]/).pop() || cleanPath
+  const baseName = shortName.toLowerCase()
+  if (renderedSet) {
+    renderedSet.add(cleanPath.toLowerCase())
+    if (baseName) renderedSet.add(baseName)
+  }
+  const url = /^https?:\/\//i.test(cleanPath) ? cleanPath : remoteFileUrl(cleanPath)
+  return `<div class="msg-media-card msg-audio-card"><div class="msg-media-meta"><span class="msg-media-name">🎵 ${escapeHtml(altLabel || shortName)}</span><a class="msg-media-open" href="${escapeHtml(url)}" target="_blank" rel="noopener">Abrir</a></div><audio class="msg-audio" controls preload="metadata" src="${escapeHtml(url)}"></audio></div>`
+}
+
+function remoteFileCardMarkup(rawPath, altLabel, renderedSet, sizeBytes = 0) {
+  const cleanPath = String(rawPath ?? '')
+    .replace(/&amp;/g, '&')
+    .trim()
+  const shortName = cleanPath.split(/[/\\]/).pop() || cleanPath
+  const baseName = shortName.toLowerCase()
+  if (renderedSet) {
+    renderedSet.add(cleanPath.toLowerCase())
+    if (baseName) renderedSet.add(baseName)
+  }
+  const url = /^https?:\/\//i.test(cleanPath) ? cleanPath : remoteFileUrl(cleanPath)
+  const ext = (shortName.split('.').pop() || 'ARQ').toUpperCase()
+  const canPreview = isTextPreviewPath(cleanPath) || /\.pdf(?:[#?].*)?$/i.test(cleanPath)
+  const sizeLabel = sizeBytes > 0 ? ` · ${formatFileSize(sizeBytes)}` : ''
+  return `<div class="msg-media-card msg-file-card"><div class="msg-media-meta"><span class="msg-file-badge">${escapeHtml(ext)}</span><span class="msg-media-name">${escapeHtml(altLabel || shortName)}${escapeHtml(sizeLabel)}</span></div><div class="msg-file-actions">${canPreview ? `<button type="button" class="msg-media-btn" data-preview-file="${escapeHtml(url)}" data-preview-name="${escapeHtml(shortName)}" data-preview-path="${escapeHtml(cleanPath)}">Prévia</button>` : ''}<a class="msg-media-open" href="${escapeHtml(url)}" target="_blank" rel="noopener">Baixar</a></div></div>`
+}
+
+function remoteMediaMarkup(rawPath, label, renderedSet, sizeBytes = 0) {
+  if (isImagePath(rawPath)) return remoteImageCardMarkup(rawPath, label, renderedSet)
+  if (isVideoPath(rawPath)) return remoteVideoCardMarkup(rawPath, label, renderedSet)
+  if (isAudioPath(rawPath)) return remoteAudioCardMarkup(rawPath, label, renderedSet)
+  return remoteFileCardMarkup(rawPath, label, renderedSet, sizeBytes)
+}
+
 function isLocalFileHref(href) {
   const s = String(href ?? '').trim()
   if (!s || /^https?:\/\//i.test(s) || /^data:/i.test(s)) return false
-  return /^file:\/\//i.test(s) || /^[A-Za-z]:[/\\]/.test(s) || s.startsWith('/') || FILE_EXT_RE.test(s)
+  return (
+    /^file:\/\//i.test(s) || /^[A-Za-z]:[/\\]/.test(s) || s.startsWith('/') || FILE_EXT_RE.test(s)
+  )
 }
 
 function resolveVerifiedPath(raw, verifiedMap) {
-  const clean = String(raw ?? '').replace(/&amp;/g, '&').trim()
+  let clean = String(raw ?? '')
+    .replace(/&amp;/g, '&')
+    .trim()
+  try {
+    clean = decodeURIComponent(clean)
+  } catch {}
   if (!verifiedMap || !clean) return clean
   const direct = verifiedMap.get(clean.toLowerCase())
   if (direct) return direct
@@ -1189,45 +1331,61 @@ function resolveVerifiedPath(raw, verifiedMap) {
 
 function inlineMarkdown(escaped, verifiedMap, renderedSet) {
   return escaped
-    .replace(/!\[([^\]]*)\]\((?:&lt;([^)]+?)&gt;|([^)\s][^)]*))\)/g, (_, alt, bracketedSrc, plainSrc) => {
-      const rawSrc = resolveVerifiedPath((bracketedSrc || plainSrc || '').trim(), verifiedMap)
-      return remoteImageCardMarkup(rawSrc, alt, renderedSet)
-    })
-    .replace(/\[([^\]]+)\]\((?:&lt;([^)]+?)&gt;|([^)\s][^)]*))\)/g, (_, label, bracketedHref, plainHref) => {
-      const origHref = (bracketedHref || plainHref || '').trim()
-      if (/^https?:\/\//i.test(origHref)) {
-        return `<a class="msg-link" href="${escapeHtml(origHref)}" target="_blank" rel="noopener">${label}</a>`
-      }
-      const rawHref = resolveVerifiedPath(origHref, verifiedMap)
-      if (isLocalFileHref(rawHref)) {
-        const url = remoteFileUrl(rawHref)
-        const preview = isImagePath(rawHref)
-          ? remoteImageCardMarkup(rawHref, label, renderedSet)
-          : ''
-        return `<a class="msg-file-link" href="${escapeHtml(url)}" target="_blank" rel="noopener">${label}</a>${preview}`
-      }
-      return label
-    })
+    .replace(
+      /!\[([^\]]*)\]\((?:&lt;([^)]+?)&gt;|([^)\s][^)]*))\)/g,
+      (_, alt, bracketedSrc, plainSrc) => {
+        const rawSrc = resolveVerifiedPath((bracketedSrc || plainSrc || '').trim(), verifiedMap)
+        return remoteImageCardMarkup(rawSrc, alt, renderedSet)
+      },
+    )
+    .replace(
+      /\[([^\]]+)\]\((?:&lt;([^)]+?)&gt;|([^)\s][^)]*))\)/g,
+      (_, label, bracketedHref, plainHref) => {
+        const origHref = (bracketedHref || plainHref || '').trim()
+        if (/^https?:\/\//i.test(origHref)) {
+          return `<a class="msg-link" href="${escapeHtml(origHref)}" target="_blank" rel="noopener">${label}</a>`
+        }
+        const rawHref = resolveVerifiedPath(origHref, verifiedMap)
+        if (isLocalFileHref(rawHref)) {
+          const url = remoteFileUrl(rawHref)
+          let preview = ''
+          if (isImagePath(rawHref)) preview = remoteImageCardMarkup(rawHref, label, renderedSet)
+          else if (isVideoPath(rawHref))
+            preview = remoteVideoCardMarkup(rawHref, label, renderedSet)
+          else if (isAudioPath(rawHref))
+            preview = remoteAudioCardMarkup(rawHref, label, renderedSet)
+          return `<a class="msg-file-link" href="${escapeHtml(url)}" target="_blank" rel="noopener">${label}</a>${preview}`
+        }
+        return label
+      },
+    )
     .replace(/`([^`]+)`/g, (_, inner) => {
       const resolvedInner = resolveVerifiedPath(inner, verifiedMap)
       if (isLocalFileHref(resolvedInner)) {
         const url = remoteFileUrl(resolvedInner)
-        const preview = isImagePath(resolvedInner)
-          ? remoteImageCardMarkup(resolvedInner, inner, renderedSet)
-          : ''
+        let preview = ''
+        if (isImagePath(resolvedInner))
+          preview = remoteImageCardMarkup(resolvedInner, inner, renderedSet)
+        else if (isVideoPath(resolvedInner))
+          preview = remoteVideoCardMarkup(resolvedInner, inner, renderedSet)
+        else if (isAudioPath(resolvedInner))
+          preview = remoteAudioCardMarkup(resolvedInner, inner, renderedSet)
         return `<a class="msg-file-link" href="${escapeHtml(url)}" target="_blank" rel="noopener"><code>${inner}</code></a>${preview}`
       }
       return `<code>${inner}</code>`
     })
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-    .replace(/(<a\b[^>]*>[\s\S]*?<\/a>|<code\b[^>]*>[\s\S]*?<\/code>|<[^>]+>)|((?:[A-Za-z]:[/\\][\w .\-/\\]+|[\w.\-]+[/\\][\w.\-/\\]+)\.(?:png|jpe?g|webp|gif|svg|bmp|ico))/gi, (match, tag, plainImg) => {
-      if (tag) return tag
-      const orig = String(plainImg ?? '').trim()
-      if (!orig || /^https?:\/\//i.test(orig)) return match
-      const raw = resolveVerifiedPath(orig, verifiedMap)
-      const url = remoteFileUrl(raw)
-      return `<a class="msg-file-link" href="${escapeHtml(url)}" target="_blank" rel="noopener"><code>${orig}</code></a>${remoteImageCardMarkup(raw, orig, renderedSet)}`
-    })
+    .replace(
+      /(<a\b[^>]*>[\s\S]*?<\/a>|<code\b[^>]*>[\s\S]*?<\/code>|<[^>]+>)|((?:[A-Za-z]:[/\\][\w .\-/\\]+|[\w.\-]+[/\\][\w.\-/\\]+)\.(?:png|jpe?g|webp|gif|svg|bmp|ico))/gi,
+      (match, tag, plainImg) => {
+        if (tag) return tag
+        const orig = String(plainImg ?? '').trim()
+        if (!orig || /^https?:\/\//i.test(orig)) return match
+        const raw = resolveVerifiedPath(orig, verifiedMap)
+        const url = remoteFileUrl(raw)
+        return `<a class="msg-file-link" href="${escapeHtml(url)}" target="_blank" rel="noopener"><code>${orig}</code></a>${remoteImageCardMarkup(raw, orig, renderedSet)}`
+      },
+    )
 }
 
 function renderMarkdown(text, verifiedMap, renderedSet) {
@@ -1262,9 +1420,13 @@ function renderMarkdown(text, verifiedMap, renderedSet) {
         const heading = line.match(/^(#{1,6})\s+(.+)$/)
         if (heading) {
           const tag = heading[1].length < 3 ? 'h3' : 'h4'
-          blocks.push(`<${tag}>${inlineMarkdown(escapeHtml(heading[2]), verifiedMap, renderedSet)}</${tag}>`)
+          blocks.push(
+            `<${tag}>${inlineMarkdown(escapeHtml(heading[2]), verifiedMap, renderedSet)}</${tag}>`,
+          )
         } else if (line.startsWith('> ')) {
-          blocks.push(`<blockquote>${inlineMarkdown(escapeHtml(line.slice(2)), verifiedMap, renderedSet)}</blockquote>`)
+          blocks.push(
+            `<blockquote>${inlineMarkdown(escapeHtml(line.slice(2)), verifiedMap, renderedSet)}</blockquote>`,
+          )
         } else blocks.push(`<p>${inlineMarkdown(escapeHtml(line), verifiedMap, renderedSet)}</p>`)
       }
       closeList()
@@ -1326,11 +1488,12 @@ function messageMarkup(message, index, messages) {
     </details>`
   }
   const verifiedImages = Array.isArray(message.images) ? message.images : []
+  const verifiedMedia = Array.isArray(message.media) ? message.media : verifiedImages
   const verifiedMap = new Map()
-  for (const img of verifiedImages) {
-    if (!img?.path) continue
-    verifiedMap.set(String(img.path).toLowerCase(), img.path)
-    if (img.name) verifiedMap.set(String(img.name).toLowerCase(), img.path)
+  for (const item of verifiedMedia) {
+    if (!item?.path) continue
+    verifiedMap.set(String(item.path).toLowerCase(), item.path)
+    if (item.name) verifiedMap.set(String(item.name).toLowerCase(), item.path)
   }
   const renderedSet = new Set()
   const bodyHtml = renderMarkdown(message.text, verifiedMap, renderedSet)
@@ -1339,24 +1502,26 @@ function messageMarkup(message, index, messages) {
   if (Array.isArray(message.attachments)) {
     for (const att of message.attachments) {
       if (!att?.path) continue
-      if (att.image) {
+      if (att.image || isImagePath(att.path)) {
         extraItems.push(remoteImageCardMarkup(att.path, att.name || 'image', renderedSet))
       } else {
-        const url = remoteFileUrl(att.path)
         extraItems.push(
-          `<a class="msg-file-link" href="${escapeHtml(url)}" target="_blank" rel="noopener">${escapeHtml(att.name || att.path)}</a>`,
+          remoteMediaMarkup(att.path, att.name || att.path, renderedSet, att.size || 0),
         )
       }
     }
   }
-  for (const img of verifiedImages) {
-    if (!img?.path) continue
-    const lowerPath = String(img.path).toLowerCase()
-    const lowerName = String(img.name || '').toLowerCase()
+  for (const item of verifiedMedia) {
+    if (!item?.path) continue
+    const lowerPath = String(item.path).toLowerCase()
+    const lowerName = String(item.name || '').toLowerCase()
     if (renderedSet.has(lowerPath) || (lowerName && renderedSet.has(lowerName))) continue
-    extraItems.push(remoteImageCardMarkup(img.path, img.name || img.path, renderedSet))
+    extraItems.push(
+      remoteMediaMarkup(item.path, item.name || item.path, renderedSet, item.size || 0),
+    )
   }
-  const attachmentsHtml = extraItems.length > 0 ? `<div class="msg-attachments">${extraItems.join('')}</div>` : ''
+  const attachmentsHtml =
+    extraItems.length > 0 ? `<div class="msg-attachments">${extraItems.join('')}</div>` : ''
   return `<article class="msg" data-role="${escapeHtml(role)}">
     <div class="msg-heading"><span class="msg-role">${escapeHtml(role === 'user' ? t('role.user') : transcript?.agent ? agentName(transcript.agent) : t('role.assistant'))}</span><button class="copy-message" type="button" data-copy-message="${index}" aria-label="${escapeHtml(t('chat.copy'))}">${icons.copy}<span>${escapeHtml(t('chat.copy'))}</span></button></div>
     <div class="msg-body">${bodyHtml}${attachmentsHtml}</div>
@@ -1420,7 +1585,12 @@ function openRemoteImageModal(url, rawPath, previewSrc) {
   modal.className = 'remote-image-modal'
   const cachedFull = imageBlobCache.get(imageCacheKey(url))
   const initialSrc = cachedFull || previewSrc || url
-  const shortName = String(rawPath || url).split(/[/\\]/).pop() || rawPath || 'Imagem'
+  const shortName =
+    String(rawPath || url)
+      .split(/[/\\]/)
+      .pop() ||
+    rawPath ||
+    'Imagem'
   modal.innerHTML = `<div class="remote-image-bar">
     <span class="remote-image-name" title="${escapeHtml(rawPath || url)}">${escapeHtml(shortName)}</span>
     <span class="remote-image-hd-badge" data-hd-badge>${cachedFull ? 'HD' : 'Carregando HD…'}</span>
@@ -1638,7 +1808,46 @@ function openRemoteImageModal(url, rawPath, previewSrc) {
   }
 }
 
+function openRemoteFilePreviewModal(url, name, rawPath) {
+  document.querySelector('#remote-file-modal')?.remove()
+  const modal = document.createElement('div')
+  modal.id = 'remote-file-modal'
+  modal.className = 'remote-img-modal'
+  const isPdf = /\.pdf(?:[#?].*)?$/i.test(name || rawPath || '')
+  modal.innerHTML = `<div class="remote-img-bar"><span class="remote-img-title">${escapeHtml(name || rawPath)}</span><div class="remote-img-actions"><a class="msg-media-open" href="${escapeHtml(url)}" target="_blank" rel="noopener">Baixar</a><button type="button" data-close-file>Fechar</button></div></div><div class="remote-file-preview-stage" id="remote-file-preview-stage"><p class="messages-notice">Carregando prévia…</p></div>`
+  document.body.appendChild(modal)
+  modal.querySelector('[data-close-file]').addEventListener('click', () => modal.remove())
+  const stage = modal.querySelector('#remote-file-preview-stage')
+  if (isPdf) {
+    stage.innerHTML = `<iframe class="remote-pdf-frame" src="${escapeHtml(url)}"></iframe>`
+    return
+  }
+  const headers = sessionToken ? { Authorization: `Bearer ${sessionToken}` } : {}
+  fetch(url, { headers })
+    .then(async (res) => {
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      const text = await res.text()
+      const trimmed =
+        text.length > 200_000
+          ? `${text.slice(0, 200_000)}\n\n... (arquivo truncado na prévia)`
+          : text
+      stage.innerHTML = `<pre class="remote-file-preview-pre">${escapeHtml(trimmed)}</pre>`
+    })
+    .catch((err) => {
+      stage.innerHTML = `<p class="messages-notice">Não foi possível carregar a prévia (${escapeHtml(String(err))}).</p>`
+    })
+}
+
 function bindMessageActions(messages) {
+  document.querySelectorAll('[data-preview-file]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      openRemoteFilePreviewModal(
+        btn.getAttribute('data-preview-file') || '',
+        btn.getAttribute('data-preview-name') || '',
+        btn.getAttribute('data-preview-path') || '',
+      )
+    })
+  })
   document.querySelectorAll('.msg-image-link').forEach((link) => {
     link.addEventListener('click', (event) => {
       event.preventDefault()
@@ -2056,7 +2265,9 @@ async function loadRemoteFiles(sub = '') {
     return
   }
   try {
-    const data = await api(`/api/files?cwd=${encodeURIComponent(cwd)}&sub=${encodeURIComponent(sub)}`)
+    const data = await api(
+      `/api/files?cwd=${encodeURIComponent(cwd)}&sub=${encodeURIComponent(sub)}`,
+    )
     remoteFilesEntries = data.entries || []
   } catch (err) {
     remoteFilesError = err.message || 'Falha ao listar arquivos.'
@@ -2311,57 +2522,57 @@ function bindComposer() {
     session.error = ''
     updateComposer()
     const renderRemoteAttachments = () => {
-    const host = document.querySelector('#remote-attachments')
-    if (!host) return
-    const list = session.attachments || []
-    host.innerHTML = list
-      .map(
-        (att, i) =>
-          `<span class="remote-attach-chip">${att.image ? '🖼️' : '📎'} ${escapeHtml(att.name)} <button type="button" data-rm-att="${i}">×</button></span>`,
-      )
-      .join('')
-    host.querySelectorAll('[data-rm-att]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        session.attachments.splice(Number(btn.dataset.rmAtt), 1)
+      const host = document.querySelector('#remote-attachments')
+      if (!host) return
+      const list = session.attachments || []
+      host.innerHTML = list
+        .map(
+          (att, i) =>
+            `<span class="remote-attach-chip">${att.image ? '🖼️' : '📎'} ${escapeHtml(att.name)} <button type="button" data-rm-att="${i}">×</button></span>`,
+        )
+        .join('')
+      host.querySelectorAll('[data-rm-att]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          session.attachments.splice(Number(btn.dataset.rmAtt), 1)
+          renderRemoteAttachments()
+          updateComposer()
+        })
+      })
+    }
+    const attachBtn = document.querySelector('#remote-attach-btn')
+    const fileInput = document.querySelector('#remote-upload')
+    if (attachBtn && fileInput) {
+      attachBtn.addEventListener('click', () => fileInput.click())
+      fileInput.addEventListener('change', async () => {
+        const files = Array.from(fileInput.files || [])
+        fileInput.value = ''
+        if (!files.length) return
+        session.attachments = session.attachments || []
+        for (const file of files) {
+          try {
+            const dataUrl = await new Promise((resolve, reject) => {
+              const reader = new FileReader()
+              reader.onload = () => resolve(String(reader.result || ''))
+              reader.onerror = () => reject(reader.error)
+              reader.readAsDataURL(file)
+            })
+            const base64 = dataUrl.slice(dataUrl.indexOf(',') + 1)
+            const saved = await api('/api/upload', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ name: file.name || 'upload.png', data: base64 }),
+            })
+            session.attachments.push(saved)
+          } catch (err) {
+            session.error = err.message || 'Falha no upload.'
+          }
+        }
         renderRemoteAttachments()
         updateComposer()
       })
-    })
-  }
-  const attachBtn = document.querySelector('#remote-attach-btn')
-  const fileInput = document.querySelector('#remote-upload')
-  if (attachBtn && fileInput) {
-    attachBtn.addEventListener('click', () => fileInput.click())
-    fileInput.addEventListener('change', async () => {
-      const files = Array.from(fileInput.files || [])
-      fileInput.value = ''
-      if (!files.length) return
-      session.attachments = session.attachments || []
-      for (const file of files) {
-        try {
-          const dataUrl = await new Promise((resolve, reject) => {
-            const reader = new FileReader()
-            reader.onload = () => resolve(String(reader.result || ''))
-            reader.onerror = () => reject(reader.error)
-            reader.readAsDataURL(file)
-          })
-          const base64 = dataUrl.slice(dataUrl.indexOf(',') + 1)
-          const saved = await api('/api/upload', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ name: file.name || 'upload.png', data: base64 }),
-          })
-          session.attachments.push(saved)
-        } catch (err) {
-          session.error = err.message || 'Falha no upload.'
-        }
-      }
-      renderRemoteAttachments()
-      updateComposer()
-    })
-  }
-  renderRemoteAttachments()
-  autoGrow()
+    }
+    renderRemoteAttachments()
+    autoGrow()
   })
   input.addEventListener('focus', () => {
     window.scrollTo(0, 0)
@@ -2435,7 +2646,13 @@ function bindComposer() {
     event.preventDefault()
     const text = input.value.trim()
     const outgoingAttachments = [...(session.attachments || [])]
-    if (!text && !outgoingAttachments.length && canSendNow(ptyId) && !session.sending && connectionState === 'live') {
+    if (
+      !text &&
+      !outgoingAttachments.length &&
+      canSendNow(ptyId) &&
+      !session.sending &&
+      connectionState === 'live'
+    ) {
       await sendQueuedNow(ptyId, session)
       return
     }
@@ -2522,7 +2739,9 @@ function openChat(ptyId, fromPopState = false) {
 }
 
 window.addEventListener('popstate', (event) => {
-  const modal = document.querySelector('#remote-image-modal, #file-modal, .image-lightbox, .remote-modal')
+  const modal = document.querySelector(
+    '#remote-image-modal, #file-modal, .image-lightbox, .remote-modal',
+  )
   if (modal) {
     modal.remove()
     return
@@ -2700,6 +2919,64 @@ function startViewportSync() {
   window.addEventListener('orientationchange', () => window.setTimeout(syncViewportMetrics, 150))
 }
 
+function compareSemver(aRaw, bRaw) {
+  const a = String(aRaw || '')
+    .replace(/^v/i, '')
+    .split('.')
+    .map((n) => Number.parseInt(n, 10) || 0)
+  const b = String(bRaw || '')
+    .replace(/^v/i, '')
+    .split('.')
+    .map((n) => Number.parseInt(n, 10) || 0)
+  const len = Math.max(a.length, b.length)
+  for (let i = 0; i < len; i += 1) {
+    const av = a[i] || 0
+    const bv = b[i] || 0
+    if (av !== bv) return av > bv ? 1 : -1
+  }
+  return 0
+}
+
+function getInstalledApkVersion() {
+  try {
+    const fromQuery = new URLSearchParams(window.location.search).get('appVersion')
+    if (fromQuery) {
+      sessionStorage.setItem('daedalus.remote.apkVersion', fromQuery)
+      return fromQuery
+    }
+    const stored = sessionStorage.getItem('daedalus.remote.apkVersion')
+    if (stored) return stored
+  } catch {}
+  const uaMatch = navigator.userAgent.match(/DaedalusMobileApp\/(\d+\.\d+(?:\.\d+)?)/i)
+  return uaMatch ? uaMatch[1] : ''
+}
+
+function maybeShowApkUpdateToast(info) {
+  const isApk = Boolean(window.Capacitor) || /DaedalusMobileApp/i.test(navigator.userAgent)
+  if (!isApk) return
+  const current = getInstalledApkVersion()
+  const latest = info?.latestRelease?.version || info?.appVersion || ''
+  if (!current || !latest || compareSemver(latest, current) <= 0) return
+  try {
+    if (localStorage.getItem('daedalus.remote.dismissedUpdate') === latest) return
+  } catch {}
+  if (document.querySelector('#remote-update-toast')) return
+  const apkUrl =
+    info?.latestRelease?.apkUrl ||
+    'https://github.com/Arquim4go/daedalus/releases/latest/download/daedalus-mobile.apk'
+  const toast = document.createElement('div')
+  toast.id = 'remote-update-toast'
+  toast.className = 'tunnel-expired-banner'
+  toast.innerHTML = `<div class="tunnel-expired-copy"><strong>Nova versão v${escapeHtml(latest)} disponível</strong><span>Seu app está na v${escapeHtml(current)}. Toque para baixar a atualização.</span></div><div class="tunnel-expired-actions"><a class="msg-media-open" style="background:#f97316;color:#09090b;border-color:#f97316;" href="${escapeHtml(apkUrl)}" target="_blank" rel="noopener">Baixar APK</a><button type="button" class="secondary" data-dismiss-update>✕</button></div>`
+  document.body.appendChild(toast)
+  toast.querySelector('[data-dismiss-update]')?.addEventListener('click', () => {
+    try {
+      localStorage.setItem('daedalus.remote.dismissedUpdate', latest)
+    } catch {}
+    toast.remove()
+  })
+}
+
 async function boot() {
   await syncAppearance(false)
   startAppearanceSync()
@@ -2722,6 +2999,7 @@ async function boot() {
     const info = await api('/api/info')
     wsBase = info.wsUrl
     readOnly = info.readOnly === true
+    maybeShowApkUpdateToast(info)
     state = await api('/api/state')
     renderHome()
     connectSocket()

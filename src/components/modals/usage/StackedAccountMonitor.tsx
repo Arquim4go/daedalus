@@ -1,12 +1,19 @@
-import { ArrowDown, ArrowUp, Check, Eye, EyeOff, LogIn, Palette, Pencil, RefreshCw, X } from 'lucide-react'
+import {
+  ArrowDown,
+  ArrowUp,
+  Check,
+  Eye,
+  EyeOff,
+  LogIn,
+  Palette,
+  Pencil,
+  RefreshCw,
+  X,
+} from 'lucide-react'
 import { useMemo, useState } from 'react'
 
 import { useT } from '../../../lib/i18n'
-import type {
-  AccountAuthStatus,
-  ClaudeAccountUsage,
-  CodexAccountUsage,
-} from '../../../lib/tauri'
+import type { AccountAuthStatus, ClaudeAccountUsage, CodexAccountUsage } from '../../../lib/tauri'
 import { useProjectsStore } from '../../../stores/projectsStore'
 import { useUiStore } from '../../../stores/uiStore'
 import { Meter } from '../../HomeView/UsageCard'
@@ -38,7 +45,8 @@ type StackedAccountItem = {
   agentLabel: string
   defaultAccountLabel: string
   subLabel: string
-  status: AccountAuthStatus | 'ready' | 'no_auth' | 'unavailable' | 'no_cli' | 'no_go' | 'not_installed'
+  status:
+    AccountAuthStatus | 'ready' | 'no_auth' | 'unavailable' | 'no_cli' | 'no_go' | 'not_installed'
   meters: { label: string; value: string; util: number; reset: string }[]
 }
 
@@ -370,7 +378,8 @@ export function StackedAccountMonitor({
     () => (showHidden ? orderedItems : orderedItems.filter((i) => !custom[i.key]?.hidden)),
     [orderedItems, custom, showHidden],
   )
-  const hiddenCount = orderedItems.length - orderedItems.filter((i) => !custom[i.key]?.hidden).length
+  const hiddenCount =
+    orderedItems.length - orderedItems.filter((i) => !custom[i.key]?.hidden).length
 
   const reconnectAccount = async (item: StackedAccountItem) => {
     const targetProject = projects[0]
@@ -468,8 +477,18 @@ export function StackedAccountMonitor({
             }}
           >
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, minWidth: 0 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flex: 1 }}>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                  minWidth: 0,
+                }}
+              >
+                <div
+                  style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flex: 1 }}
+                >
                   <ProviderBadgeIcon provider={item.provider} />
                   <span
                     style={{
@@ -502,120 +521,121 @@ export function StackedAccountMonitor({
                   style={{ display: 'flex', alignItems: 'center', gap: 2, flexShrink: 0 }}
                   onClick={(e) => e.stopPropagation()}
                 >
-                {canReconnect ? (
+                  {canReconnect ? (
+                    <button
+                      type="button"
+                      title={t('prefs.accountVaultReconnect')}
+                      onClick={() => void reconnectAccount(item)}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 4,
+                        padding: '2px 7px',
+                        borderRadius: 5,
+                        border: '1px solid rgba(239, 68, 68, 0.35)',
+                        background: 'rgba(239, 68, 68, 0.12)',
+                        color: '#f87171',
+                        fontSize: 10.5,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <LogIn size={11} />
+                      {t('prefs.accountVaultReconnect')}
+                    </button>
+                  ) : null}
                   <button
                     type="button"
-                    title={t('prefs.accountVaultReconnect')}
-                    onClick={() => void reconnectAccount(item)}
+                    title={prefs.hidden ? 'Mostrar conta' : 'Ocultar conta'}
+                    onClick={() => updateCustom(item.key, { hidden: !prefs.hidden })}
                     style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 4,
-                      padding: '2px 7px',
+                      padding: 4,
                       borderRadius: 5,
-                      border: '1px solid rgba(239, 68, 68, 0.35)',
-                      background: 'rgba(239, 68, 68, 0.12)',
-                      color: '#f87171',
-                      fontSize: 10.5,
+                      border: 'none',
+                      background: 'transparent',
+                      color: prefs.hidden ? '#f87171' : 'var(--fg-muted)',
                       cursor: 'pointer',
                     }}
                   >
-                    <LogIn size={11} />
-                    {t('prefs.accountVaultReconnect')}
+                    {prefs.hidden ? <Eye size={12} /> : <EyeOff size={12} />}
                   </button>
-                ) : null}
-                <button
-                  type="button"
-                  title={prefs.hidden ? 'Mostrar conta' : 'Ocultar conta'}
-                  onClick={() => updateCustom(item.key, { hidden: !prefs.hidden })}
-                  style={{
-                    padding: 4,
-                    borderRadius: 5,
-                    border: 'none',
-                    background: 'transparent',
-                    color: prefs.hidden ? '#f87171' : 'var(--fg-muted)',
-                    cursor: 'pointer',
-                  }}
-                >
-                  {prefs.hidden ? <Eye size={12} /> : <EyeOff size={12} />}
-                </button>
-                <button
-                  type="button"
-                  title="Renomear"
-                  onClick={() => {
-                    setRenamingKey(item.key)
-                    setRenameDraft(displayName)
-                  }}
-                  style={{
-                    padding: 4,
-                    borderRadius: 5,
-                    border: 'none',
-                    background: 'transparent',
-                    color: 'var(--fg-muted)',
-                    cursor: 'pointer',
-                  }}
-                >
-                  <Pencil size={12} />
-                </button>
-                <label
-                  title="Mudar cor"
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    padding: 4,
-                    borderRadius: 5,
-                    cursor: 'pointer',
-                    color: accent,
-                    position: 'relative',
-                  }}
-                >
-                  <Palette size={12} />
-                  <input
-                    type="color"
-                    value={accent}
-                    onChange={(e) => updateCustom(item.key, { color: e.target.value })}
+                  <button
+                    type="button"
+                    title="Renomear"
+                    onClick={() => {
+                      setRenamingKey(item.key)
+                      setRenameDraft(displayName)
+                    }}
                     style={{
-                      position: 'absolute',
-                      inset: 0,
-                      opacity: 0,
-                      width: '100%',
-                      height: '100%',
+                      padding: 4,
+                      borderRadius: 5,
+                      border: 'none',
+                      background: 'transparent',
+                      color: 'var(--fg-muted)',
                       cursor: 'pointer',
                     }}
-                  />
-                </label>
-                <button
-                  type="button"
-                  disabled={index === 0}
-                  onClick={() => moveItem(item.key, -1)}
-                  title="Mover para cima"
-                  style={{
-                    padding: 4,
-                    borderRadius: 5,
-                    border: 'none',
-                    background: 'transparent',
-                    color: index === 0 ? 'var(--fg-faint)' : 'var(--fg-muted)',
-                    cursor: index === 0 ? 'default' : 'pointer',
-                  }}
-                >
-                  <ArrowUp size={12} />
-                </button>
-                <button
-                  type="button"
-                  disabled={index === visibleItems.length - 1}
-                  onClick={() => moveItem(item.key, 1)}
-                  title="Mover para baixo"
-                  style={{
-                    padding: 4,
-                    borderRadius: 5,
-                    border: 'none',
-                    background: 'transparent',
-                    color: index === visibleItems.length - 1 ? 'var(--fg-faint)' : 'var(--fg-muted)',
-                    cursor: index === visibleItems.length - 1 ? 'default' : 'pointer',
-                  }}
-                >
-                  <ArrowDown size={12} />
-                </button>
+                  >
+                    <Pencil size={12} />
+                  </button>
+                  <label
+                    title="Mudar cor"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      padding: 4,
+                      borderRadius: 5,
+                      cursor: 'pointer',
+                      color: accent,
+                      position: 'relative',
+                    }}
+                  >
+                    <Palette size={12} />
+                    <input
+                      type="color"
+                      value={accent}
+                      onChange={(e) => updateCustom(item.key, { color: e.target.value })}
+                      style={{
+                        position: 'absolute',
+                        inset: 0,
+                        opacity: 0,
+                        width: '100%',
+                        height: '100%',
+                        cursor: 'pointer',
+                      }}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    disabled={index === 0}
+                    onClick={() => moveItem(item.key, -1)}
+                    title="Mover para cima"
+                    style={{
+                      padding: 4,
+                      borderRadius: 5,
+                      border: 'none',
+                      background: 'transparent',
+                      color: index === 0 ? 'var(--fg-faint)' : 'var(--fg-muted)',
+                      cursor: index === 0 ? 'default' : 'pointer',
+                    }}
+                  >
+                    <ArrowUp size={12} />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={index === visibleItems.length - 1}
+                    onClick={() => moveItem(item.key, 1)}
+                    title="Mover para baixo"
+                    style={{
+                      padding: 4,
+                      borderRadius: 5,
+                      border: 'none',
+                      background: 'transparent',
+                      color:
+                        index === visibleItems.length - 1 ? 'var(--fg-faint)' : 'var(--fg-muted)',
+                      cursor: index === visibleItems.length - 1 ? 'default' : 'pointer',
+                    }}
+                  >
+                    <ArrowDown size={12} />
+                  </button>
                 </div>
               </div>
 
@@ -655,14 +675,24 @@ export function StackedAccountMonitor({
                         updateCustom(item.key, { name: renameDraft.trim() || undefined })
                         setRenamingKey(null)
                       }}
-                      style={{ border: 'none', background: 'transparent', color: '#4ade80', cursor: 'pointer' }}
+                      style={{
+                        border: 'none',
+                        background: 'transparent',
+                        color: '#4ade80',
+                        cursor: 'pointer',
+                      }}
                     >
                       <Check size={13} />
                     </button>
                     <button
                       type="button"
                       onClick={() => setRenamingKey(null)}
-                      style={{ border: 'none', background: 'transparent', color: 'var(--fg-muted)', cursor: 'pointer' }}
+                      style={{
+                        border: 'none',
+                        background: 'transparent',
+                        color: 'var(--fg-muted)',
+                        cursor: 'pointer',
+                      }}
                     >
                       <X size={13} />
                     </button>

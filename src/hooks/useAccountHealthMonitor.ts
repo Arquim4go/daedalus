@@ -37,7 +37,10 @@ export function useAccountHealthMonitor(hydrated: boolean) {
         .map((a) => a.env?.CLAUDE_CONFIG_DIR?.trim() ?? '')
         .filter(Boolean)
       const extraCodexDirs = customAgents
-        .filter((a) => a.id === 'codex' || a.cliCommand?.trim().split(/\s+/)[0]?.toLowerCase() === 'codex')
+        .filter(
+          (a) =>
+            a.id === 'codex' || a.cliCommand?.trim().split(/\s+/)[0]?.toLowerCase() === 'codex',
+        )
         .map((a) => a.env?.CODEX_HOME?.trim() ?? '')
         .filter(Boolean)
 

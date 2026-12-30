@@ -74,7 +74,8 @@ const openPlaybooks = async () => {
   )
 }
 
-describe('PreferencesModal', { timeout: 20_000 }, () => {  it('closes an open dropdown on Escape and keeps the settings open', async () => {
+describe('PreferencesModal', { timeout: 20_000 }, () => {
+  it('closes an open dropdown on Escape and keeps the settings open', async () => {
     useUiStore.getState().openModal_('preferences')
     render(<PreferencesModal />)
 
