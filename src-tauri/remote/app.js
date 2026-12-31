@@ -338,7 +338,7 @@ function startRemoteLifecycle() {
     if (!sessionToken || document.visibilityState === 'hidden') return
     if (socket && socket.readyState === WebSocket.OPEN) {
       try {
-        socket.send(JSON.stringify({ type: 'ping' }))
+        socket.send(JSON.stringify({ type: 'ping', sessionToken }))
       } catch {}
     } else {
       void api('/api/info').catch(() => {})

@@ -106,11 +106,19 @@ fn should_skip_search_dir(name: &str) -> bool {
     )
 }
 
-fn search_file_under_bases(
-    rel_candidate: &std::path::Path,
-    cwd: &str,
-    shared_roots: &[String],
-) -> Option<std::path::PathBuf> {
+#[derive(Clone)]
+struct FileIndex {
+    by_name: std::collections::HashMap<String, std::path::PathBuf>,
+    all_files: Vec<(String, std::path::PathBuf)>,
+}
+
+fn build_file_index(cwd: &str, shared_roots: &[String]) -> FileIndex {
+    use std::sync::{Mutex, OnceLock};
+    use std::time::{Duration, Instant};
+
+    type CacheEntry = (String, Instant, FileIndex);
+    static INDEX_CACHE: OnceLock<Mutex<Option<CacheEntry>>> = OnceLock::new();
+
     let mut bases: Vec<std::path::PathBuf> = Vec::new();
     if !cwd.trim().is_empty() {
         bases.push(std::path::PathBuf::from(cwd.trim()));
@@ -121,10 +129,23 @@ fn search_file_under_bases(
             bases.push(p);
         }
     }
-    let rel_str = rel_candidate.to_string_lossy().replace('\\', "/");
-    let rel_lower = rel_str.to_ascii_lowercase();
-    let is_single_component = !rel_str.contains('/');
+    let cache_key = bases
+        .iter()
+        .map(|b| b.to_string_lossy().to_ascii_lowercase())
+        .collect::<Vec<_>>()
+        .join("|");
 
+    let lock = INDEX_CACHE.get_or_init(|| Mutex::new(None));
+    if let Ok(guard) = lock.lock() {
+        if let Some((ref key, at, ref idx)) = *guard {
+            if key == &cache_key && at.elapsed() < Duration::from_secs(20) {
+                return idx.clone();
+            }
+        }
+    }
+
+    let mut by_name = std::collections::HashMap::new();
+    let mut all_files = Vec::new();
     for base in bases {
         if !base.is_dir() {
             continue;
@@ -133,7 +154,7 @@ fn search_file_under_bases(
         queue.push_back((base, 0usize));
         let mut visited = 0usize;
         while let Some((dir, depth)) = queue.pop_front() {
-            if depth > 8 || visited > 20000 {
+            if depth > 7 || visited > 15000 {
                 continue;
             }
             let Ok(entries) = std::fs::read_dir(&dir) else {
@@ -141,7 +162,7 @@ fn search_file_under_bases(
             };
             for entry in entries.flatten() {
                 visited += 1;
-                if visited > 20000 {
+                if visited > 15000 {
                     break;
                 }
                 let path = entry.path();
@@ -155,21 +176,41 @@ fn search_file_under_bases(
                         queue.push_back((path, depth + 1));
                     }
                 } else if ft.is_file() {
-                    if is_single_component {
-                        if entry.file_name().to_string_lossy().eq_ignore_ascii_case(&rel_str) {
-                            return Some(path);
-                        }
-                    } else {
-                        let norm = path.to_string_lossy().replace('\\', "/").to_ascii_lowercase();
-                        if norm.ends_with(&format!("/{rel_lower}")) || norm.ends_with(&rel_lower) {
-                            return Some(path);
-                        }
-                    }
+                    let file_name = entry.file_name().to_string_lossy().to_ascii_lowercase();
+                    by_name.entry(file_name).or_insert_with(|| path.clone());
+                    let norm = path.to_string_lossy().replace('\\', "/").to_ascii_lowercase();
+                    all_files.push((norm, path));
                 }
             }
         }
     }
-    None
+    let built = FileIndex { by_name, all_files };
+    if let Ok(mut guard) = lock.lock() {
+        *guard = Some((cache_key, Instant::now(), built.clone()));
+    }
+    built
+}
+
+fn lookup_in_file_index(rel_candidate: &std::path::Path, idx: &FileIndex) -> Option<std::path::PathBuf> {
+    let rel_str = rel_candidate.to_string_lossy().replace('\\', "/");
+    let rel_lower = rel_str.to_ascii_lowercase();
+    if !rel_lower.contains('/') {
+        return idx.by_name.get(&rel_lower).cloned();
+    }
+    let suffix = format!("/{rel_lower}");
+    idx.all_files
+        .iter()
+        .find(|(norm, _)| norm.ends_with(&suffix) || norm.ends_with(&rel_lower))
+        .map(|(_, path)| path.clone())
+}
+
+fn search_file_under_bases(
+    rel_candidate: &std::path::Path,
+    cwd: &str,
+    shared_roots: &[String],
+) -> Option<std::path::PathBuf> {
+    let idx = build_file_index(cwd, shared_roots);
+    lookup_in_file_index(rel_candidate, &idx)
 }
 
 fn media_kind_for_ext(s: &str) -> Option<&'static str> {

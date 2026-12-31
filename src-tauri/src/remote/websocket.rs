@@ -168,6 +168,11 @@ pub(crate) fn handle_websocket_stream<S: NonblockingStream>(
                 let Ok(command) = serde_json::from_str::<Value>(&text) else {
                     continue;
                 };
+                if command.get("type").and_then(Value::as_str) == Some("ping")
+                    && session_id.is_some()
+                {
+                    continue;
+                }
                 let provided = command
                     .get("sessionToken")
                     .and_then(Value::as_str)
