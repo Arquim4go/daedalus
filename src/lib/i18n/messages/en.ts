@@ -4932,6 +4932,8 @@ export const en = {
   'chatMode.noProject': 'No project',
   'chatMode.noProjectHint': 'Temporary folder, conversation only',
   'chatMode.folder.heading': 'Folder',
+  'chatMode.folder.browse': 'Choose folder...',
+  'chatMode.folder.browseHint': 'Pick any folder on disk',
   'chatMode.model.opus': 'Opus',
   'chatMode.model.opusHint': 'Most capable, uses the window fastest',
   'chatMode.model.sonnet': 'Sonnet',

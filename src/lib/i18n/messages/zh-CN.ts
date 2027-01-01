@@ -4529,6 +4529,8 @@ export const zhCN: Partial<Record<MessageKey, string>> = {
   'chatMode.noProject': '无项目',
   'chatMode.noProjectHint': '临时文件夹，仅对话',
   'chatMode.folder.heading': '文件夹',
+  'chatMode.folder.browse': '选择文件夹...',
+  'chatMode.folder.browseHint': '选择电脑上的任意文件夹',
   'chatMode.model.opus': 'Opus',
   'chatMode.model.opusHint': '能力最强，消耗额度最快',
   'chatMode.model.sonnet': 'Sonnet',

@@ -110,6 +110,7 @@ export type ChatState = {
   closePane: (pane: ChatPaneKey) => void
   remove: (id: string) => void
   setDraftTarget: (target: ChatDraftTarget) => void
+  setConversationFolder: (pane: ChatPaneKey, cwd: string, projectId?: string | null) => void
   setDraftAgent: (agent: ChatAgent, model?: string) => void
   setModel: (pane: ChatPaneKey, model: string) => void
   setEffort: (pane: ChatPaneKey, effort: string) => void

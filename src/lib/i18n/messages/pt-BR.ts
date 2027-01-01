@@ -4988,6 +4988,8 @@ export const ptBR: Record<MessageKey, string> = {
   'chatMode.noProject': 'Sem projeto',
   'chatMode.noProjectHint': 'Pasta temporária, só conversa',
   'chatMode.folder.heading': 'Pasta',
+  'chatMode.folder.browse': 'Escolher pasta...',
+  'chatMode.folder.browseHint': 'Selecionar qualquer pasta no computador',
   'chatMode.model.opus': 'Opus',
   'chatMode.model.opusHint': 'O mais capaz, gasta a janela mais rápido',
   'chatMode.model.sonnet': 'Sonnet',

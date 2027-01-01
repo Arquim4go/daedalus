@@ -1,3 +1,4 @@
+import { open as openDirectoryDialog } from '@tauri-apps/plugin-dialog'
 import { Gauge, Workflow } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 
@@ -145,19 +146,50 @@ export function ChatPane({
     conv.messages.length > 0 &&
     (hitLimit || (usage !== null && usage >= LIMIT_WARN_AT))
 
+  const selectFolder = (cwd: string, targetProjectId: string | null) => {
+    if (conv) actions.setConversationFolder(pane, cwd, targetProjectId)
+    else actions.setDraftTarget({ cwd, projectId: targetProjectId })
+  }
+
+  const browseFolder = () => {
+    void openDirectoryDialog({
+      directory: true,
+      multiple: false,
+      defaultPath: workCwd || undefined,
+    }).then((picked) => {
+      if (typeof picked !== 'string' || !picked) return
+      const matched = projects.find(
+        (item) =>
+          item.path.replace(/[\\/]+$/, '').toLowerCase() ===
+          picked.replace(/[\\/]+$/, '').toLowerCase(),
+      )
+      selectFolder(picked, matched?.id ?? null)
+    })
+  }
+
   const folderOptions: ChatFolderOption[] = [
     ...projects.map((item) => ({
       key: item.path,
       label: item.name,
       hint: shortPath(item.path),
-      select: () => actions.setDraftTarget({ cwd: item.path, projectId: item.id }),
+      select: () => selectFolder(item.path, item.id),
     })),
     {
-      key: 'scratch',
-      label: t('chatMode.noProject'),
-      hint: t('chatMode.noProjectHint'),
-      select: () => actions.setDraftTarget({ scratch: true }),
+      key: '__browse__',
+      label: t('chatMode.folder.browse'),
+      hint: t('chatMode.folder.browseHint'),
+      select: browseFolder,
     },
+    ...(!conv
+      ? [
+          {
+            key: 'scratch',
+            label: t('chatMode.noProject'),
+            hint: t('chatMode.noProjectHint'),
+            select: () => actions.setDraftTarget({ scratch: true }),
+          },
+        ]
+      : []),
   ]
   const draftFolder = folderOptions.find((option) => option.key === targetKey(state.draftTarget))
 
@@ -377,7 +409,7 @@ export function ChatPane({
               }
             : null
       }
-      folderOptions={conv ? null : folderOptions}
+      folderOptions={folderOptions}
       attachments={attachments}
       dropping={dropping}
       onAttach={() => void attachFromDialog()}

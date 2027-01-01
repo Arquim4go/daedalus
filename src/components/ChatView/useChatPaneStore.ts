@@ -50,6 +50,7 @@ export function useChatPaneActions() {
       setEffort: s.setEffort,
       setPermissionMode: s.setPermissionMode,
       setDraftTarget: s.setDraftTarget,
+      setConversationFolder: s.setConversationFolder,
       setDraftAgent: s.setDraftAgent,
       loadCodexModels: s.loadCodexModels,
       loadClaudeModels: s.loadClaudeModels,

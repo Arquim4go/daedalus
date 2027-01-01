@@ -29,6 +29,7 @@ type ConversationsSlice = Pick<
   | 'closePane'
   | 'remove'
   | 'setDraftTarget'
+  | 'setConversationFolder'
   | 'setDraftAgent'
   | 'continueElsewhere'
   | 'spinOff'
@@ -288,6 +289,29 @@ export function createConversationsSlice({
         const running = processes.get(id)
         if (applied && running) running.model = model
       })
+    },
+
+    setConversationFolder: (pane, cwd, projectId = null) => {
+      const cleanCwd = cwd.trim()
+      if (!cleanCwd) return
+      const id = paneConversation(get(), pane)
+      if (!id) {
+        set((state) => ({
+          draftTarget: { cwd: cleanCwd, projectId },
+          errors: withoutKey(state.errors, String(pane)),
+        }))
+        return
+      }
+      set((state) => ({ errors: withoutKey(state.errors, String(pane)) }))
+      update(id, (conv, live) => ({
+        conv: {
+          ...conv,
+          cwd: cleanCwd,
+          projectId,
+          sessionId: conv.cwd === cleanCwd ? conv.sessionId : null,
+        },
+        live,
+      }))
     },
 
     setEffort: (pane, effort) => {
