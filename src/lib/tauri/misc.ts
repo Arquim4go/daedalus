@@ -509,3 +509,11 @@ export function spotifyStatus(): Promise<boolean> {
 export function spotifyGetCurrent(credentials: SpotifyCredentials): Promise<NowPlaying | null> {
   return invoke<NowPlaying | null>('spotify_get_current', credentials)
 }
+
+export async function transcribeAudio(
+  audioBase64: string,
+  mimeType: string,
+  language: string,
+): Promise<string> {
+  return invoke<string>('transcribe_audio', { audioBase64, mimeType, language })
+}

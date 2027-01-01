@@ -893,7 +893,7 @@ pub(super) fn handle_api(
                     if let Some(msgs) = payload.get_mut("messages").and_then(Value::as_array_mut) {
                         for msg in msgs {
                             let role = msg.get("role").and_then(Value::as_str).unwrap_or("");
-                            if role == "assistant" || role == "user" {
+                            if matches!(role, "assistant" | "user" | "tool" | "tool-result") {
                                 let text = msg.get("text").and_then(Value::as_str).unwrap_or("");
                                 if !text.is_empty() {
                                     let (imgs, media) = split_verified_media(

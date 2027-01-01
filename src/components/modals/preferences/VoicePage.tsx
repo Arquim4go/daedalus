@@ -105,22 +105,28 @@ export function VoicePage() {
               <strong>Testar microfone</strong>
               <span>
                 {listeningState === 'listening'
-                  ? 'Ouvindo... fale algo agora.'
-                  : lastSample
-                    ? `Última transcrição: "${lastSample}"`
-                    : listeningError
-                      ? `Erro: ${listeningError}`
-                      : 'Clique para testar a captura de voz.'}
+                  ? 'Ouvindo... clique em Parar (ou Ctrl+E) para transcrever.'
+                  : listeningState === 'transcribing'
+                    ? 'Transcrevendo áudio offline...'
+                    : lastSample
+                      ? `Última transcrição: "${lastSample}"`
+                      : listeningError
+                        ? `Erro: ${listeningError}`
+                        : 'Clique para testar a captura de voz.'}
               </span>
             </div>
             <Button
               size="sm"
               type="button"
-              disabled={!settings.enabled || !sttSupported}
+              disabled={!settings.enabled || !sttSupported || listeningState === 'transcribing'}
               onClick={() => toggleGlobalDictation((text) => setLastSample(text))}
             >
               {listeningState === 'listening' ? <MicOff size={14} /> : <Mic size={14} />}
-              {listeningState === 'listening' ? 'Parar' : 'Testar ditado'}
+              {listeningState === 'listening'
+                ? 'Parar'
+                : listeningState === 'transcribing'
+                  ? 'Transcrevendo...'
+                  : 'Testar ditado'}
             </Button>
           </div>
         </div>

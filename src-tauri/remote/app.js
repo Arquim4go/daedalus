@@ -1482,10 +1482,29 @@ function messageMarkup(message, index, messages) {
   if (role === 'question') return questionMarkup(message, index, messages)
   if (role === 'tool' || role === 'tool-result') {
     const { name, body } = toolSummary(message.text)
+    const stepMedia = Array.isArray(message.media)
+      ? message.media
+      : Array.isArray(message.images)
+        ? message.images
+        : []
+    const stepRendered = new Set()
+    const stepCards = []
+    for (const item of stepMedia) {
+      if (!item?.path) continue
+      const isVisual = isImagePath(item.path) || isVideoPath(item.path) || isAudioPath(item.path)
+      if (!isVisual) continue
+      const lowerPath = String(item.path).toLowerCase()
+      if (stepRendered.has(lowerPath)) continue
+      stepCards.push(
+        remoteMediaMarkup(item.path, item.name || item.path, stepRendered, item.size || 0),
+      )
+    }
+    const stepMediaHtml =
+      stepCards.length > 0 ? `<div class="msg-attachments">${stepCards.join('')}</div>` : ''
     return `<details class="msg-step" data-role="${escapeHtml(role)}">
       <summary>${escapeHtml(role === 'tool' ? name : t('chat.toolResult'))}</summary>
       <pre>${escapeHtml(body)}</pre>
-    </details>`
+    </details>${stepMediaHtml}`
   }
   const verifiedImages = Array.isArray(message.images) ? message.images : []
   const verifiedMedia = Array.isArray(message.media) ? message.media : verifiedImages

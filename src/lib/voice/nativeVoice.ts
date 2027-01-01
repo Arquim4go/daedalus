@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 
 import { useProjectsStore } from '../../stores/projectsStore'
+import { transcribeAudio } from '../tauri/misc'
 import { writePty } from '../tauri/pty'
 
 export type VoiceSettings = {
@@ -44,8 +45,16 @@ function getSpeechRecognitionCtor(): SpeechRecognitionCtor | null {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null
 }
 
+function hasMediaRecorderSupport(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof MediaRecorder !== 'undefined' &&
+    Boolean(navigator.mediaDevices?.getUserMedia)
+  )
+}
+
 export function isSpeechRecognitionSupported(): boolean {
-  return getSpeechRecognitionCtor() !== null
+  return hasMediaRecorderSupport() || getSpeechRecognitionCtor() !== null
 }
 
 export function isSpeechSynthesisSupported(): boolean {
@@ -115,11 +124,22 @@ export function useVoiceSettings(): VoiceSettings {
   )
 }
 
-export type VoiceListeningState = 'idle' | 'listening'
+export type VoiceListeningState = 'idle' | 'listening' | 'transcribing'
 let listeningState: VoiceListeningState = 'idle'
 let lastVoiceError: string | null = null
 const listeningListeners = new Set<() => void>()
 let activeRecognition: InstanceType<SpeechRecognitionCtor> | null = null
+let activeRecorder: MediaRecorder | null = null
+let activeStream: MediaStream | null = null
+
+function releaseMediaStream(): void {
+  if (activeStream) {
+    for (const track of activeStream.getTracks()) {
+      track.stop()
+    }
+    activeStream = null
+  }
+}
 
 function setListeningState(next: VoiceListeningState, error: string | null = null) {
   listeningState = next
@@ -140,6 +160,18 @@ export function useVoiceListening(): { state: VoiceListeningState; error: string
 }
 
 export function stopDictation(): void {
+  if (activeRecorder && activeRecorder.state !== 'inactive') {
+    try {
+      activeRecorder.stop()
+    } catch {
+      releaseMediaStream()
+      activeRecorder = null
+      setListeningState('idle', lastVoiceError)
+    }
+    return
+  }
+  releaseMediaStream()
+  activeRecorder = null
   if (activeRecognition) {
     try {
       activeRecognition.stop()
@@ -170,24 +202,107 @@ export function dispatchVoiceDictation(rawText: string): void {
   }
 }
 
+function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => {
+      const res = String(reader.result ?? '')
+      const idx = res.indexOf(',')
+      resolve(idx >= 0 ? res.slice(idx + 1) : res)
+    }
+    reader.onerror = () => reject(reader.error ?? new Error('Falha ao ler áudio'))
+    reader.readAsDataURL(blob)
+  })
+}
+
+function startLocalWhisperDictation(language: string, onResult?: (text: string) => void): boolean {
+  setListeningState('listening', null)
+  void navigator.mediaDevices
+    .getUserMedia({ audio: true })
+    .then((stream) => {
+      if (listeningState !== 'listening') {
+        for (const track of stream.getTracks()) track.stop()
+        return
+      }
+      activeStream = stream
+      const mimeType =
+        ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'].find((type) =>
+          MediaRecorder.isTypeSupported(type),
+        ) ?? ''
+      const recorder = mimeType
+        ? new MediaRecorder(stream, { mimeType })
+        : new MediaRecorder(stream)
+      const chunks: Blob[] = []
+      recorder.ondataavailable = (event) => {
+        if (event.data && event.data.size > 0) chunks.push(event.data)
+      }
+      recorder.onerror = () => {
+        releaseMediaStream()
+        activeRecorder = null
+        setListeningState('idle', 'Falha na captura do microfone')
+      }
+      recorder.onstop = () => {
+        releaseMediaStream()
+        activeRecorder = null
+        const recordedMime = recorder.mimeType || mimeType || 'audio/webm'
+        const blob = new Blob(chunks, { type: recordedMime })
+        if (blob.size === 0) {
+          setListeningState('idle', 'Nenhum áudio gravado.')
+          return
+        }
+        setListeningState('transcribing', null)
+        void blobToBase64(blob)
+          .then((b64) => transcribeAudio(b64, recordedMime, language))
+          .then((transcript) => {
+            const clean = transcript.trim()
+            setListeningState('idle', null)
+            if (clean) {
+              if (onResult) onResult(clean)
+              else dispatchVoiceDictation(clean)
+            }
+          })
+          .catch((err) => {
+            setListeningState('idle', err instanceof Error ? err.message : String(err))
+          })
+      }
+      activeRecorder = recorder
+      recorder.start(250)
+    })
+    .catch((err) => {
+      releaseMediaStream()
+      activeRecorder = null
+      setListeningState('idle', err instanceof Error ? err.message : String(err))
+    })
+  return true
+}
+
 export function toggleGlobalDictation(onResult?: (text: string) => void): boolean {
   if (listeningState === 'listening') {
     stopDictation()
     return false
   }
-  const Ctor = getSpeechRecognitionCtor()
-  if (!Ctor) {
-    setListeningState('idle', 'unsupported')
+  if (listeningState === 'transcribing') {
     return false
   }
   const settings = getVoiceSettings()
-  const recognition = new Ctor()
-  recognition.lang =
+  const language =
     settings.dictationLanguage === 'auto'
       ? typeof navigator !== 'undefined'
         ? navigator.language || 'pt-BR'
         : 'pt-BR'
       : settings.dictationLanguage
+
+  if (hasMediaRecorderSupport()) {
+    return startLocalWhisperDictation(language, onResult)
+  }
+
+  const Ctor = getSpeechRecognitionCtor()
+  if (!Ctor) {
+    setListeningState('idle', 'unsupported')
+    return false
+  }
+  const recognition = new Ctor()
+  recognition.lang = language
   recognition.interimResults = false
   recognition.continuous = false
   recognition.maxAlternatives = 1

@@ -638,6 +638,7 @@ pub fn run() {
             system::diagnostics::open_data_folder,
             system::diagnostics::open_spawn_log,
             system::diagnostics::open_in_file_explorer,
+            system::voice::transcribe_audio,
             system::diagnostics::open_in_vscode,
             system::diagnostics::open_in_browser,
             system::diagnostics::read_clipboard_text,

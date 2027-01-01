@@ -18,4 +18,5 @@ pub(crate) mod single_instance_probe;
 pub(crate) mod stats;
 pub(crate) mod telemetry;
 pub(crate) mod validation;
+pub(crate) mod voice;
 pub(crate) mod wsl;
