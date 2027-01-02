@@ -131,8 +131,77 @@ const listeningListeners = new Set<() => void>()
 let activeRecognition: InstanceType<SpeechRecognitionCtor> | null = null
 let activeRecorder: MediaRecorder | null = null
 let activeStream: MediaStream | null = null
+let activeAudioCtx: AudioContext | null = null
+let activeLevelTimer: number | null = null
+const WAVE_BAR_COUNT = 14
+const EMPTY_LEVELS: number[] = Array(WAVE_BAR_COUNT).fill(0)
+let audioLevels: number[] = EMPTY_LEVELS
+const levelListeners = new Set<() => void>()
+
+function emitAudioLevels(next: number[]): void {
+  audioLevels = next
+  for (const listener of levelListeners) listener()
+}
+
+export function useVoiceAudioLevels(): number[] {
+  return useSyncExternalStore(
+    (cb) => {
+      levelListeners.add(cb)
+      return () => levelListeners.delete(cb)
+    },
+    () => audioLevels,
+    () => EMPTY_LEVELS,
+  )
+}
+
+function stopAudioMeter(): void {
+  if (activeLevelTimer !== null) {
+    window.clearInterval(activeLevelTimer)
+    activeLevelTimer = null
+  }
+  if (activeAudioCtx) {
+    void activeAudioCtx.close().catch(() => {})
+    activeAudioCtx = null
+  }
+  if (audioLevels !== EMPTY_LEVELS) {
+    emitAudioLevels(EMPTY_LEVELS)
+  }
+}
+
+function startAudioMeter(stream: MediaStream): void {
+  stopAudioMeter()
+  if (typeof window === 'undefined') return
+  const AudioCtx =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+  if (!AudioCtx) return
+  try {
+    const ctx = new AudioCtx()
+    const source = ctx.createMediaStreamSource(stream)
+    const analyser = ctx.createAnalyser()
+    analyser.fftSize = 64
+    analyser.smoothingTimeConstant = 0.65
+    source.connect(analyser)
+    const data = new Uint8Array(analyser.frequencyBinCount)
+    activeAudioCtx = ctx
+    activeLevelTimer = window.setInterval(() => {
+      analyser.getByteFrequencyData(data)
+      const bars: number[] = []
+      const usableBins = Math.min(data.length, 20)
+      for (let i = 0; i < WAVE_BAR_COUNT; i += 1) {
+        const idx = Math.floor((i * usableBins) / WAVE_BAR_COUNT)
+        const val = data[idx] ?? 0
+        bars.push(Math.min(1, val / 170))
+      }
+      emitAudioLevels(bars)
+    }, 60)
+  } catch {
+    // AudioContext may be unavailable in headless/restricted environments.
+  }
+}
 
 function releaseMediaStream(): void {
+  stopAudioMeter()
   if (activeStream) {
     for (const track of activeStream.getTracks()) {
       track.stop()
@@ -183,6 +252,15 @@ export function stopDictation(): void {
   if (listeningState !== 'idle') setListeningState('idle', lastVoiceError)
 }
 
+export function dispatchVoiceInterim(rawText: string): void {
+  if (typeof window === 'undefined') return
+  window.dispatchEvent(
+    new CustomEvent('daedalus:voice-dictation-interim', {
+      detail: { text: rawText.trim() },
+    }),
+  )
+}
+
 export function dispatchVoiceDictation(rawText: string): void {
   const text = rawText.trim()
   if (!text || typeof window === 'undefined') return
@@ -225,6 +303,32 @@ function startLocalWhisperDictation(language: string, onResult?: (text: string) 
         return
       }
       activeStream = stream
+      startAudioMeter(stream)
+      let previewRecognition: InstanceType<SpeechRecognitionCtor> | null = null
+      const PreviewCtor = getSpeechRecognitionCtor()
+      if (PreviewCtor) {
+        try {
+          previewRecognition = new PreviewCtor()
+          previewRecognition.lang = language
+          previewRecognition.interimResults = true
+          previewRecognition.continuous = true
+          previewRecognition.maxAlternatives = 1
+          previewRecognition.onresult = (event) => {
+            const parts: string[] = []
+            for (let i = 0; i < event.results.length; i += 1) {
+              const alt = event.results[i]?.[0]?.transcript
+              if (alt) parts.push(alt)
+            }
+            dispatchVoiceInterim(parts.join(' '))
+          }
+          previewRecognition.onerror = () => {
+            // Silently ignore WebView speech network/offline errors; Whisper handles final text.
+          }
+          previewRecognition.start()
+        } catch {
+          previewRecognition = null
+        }
+      }
       const mimeType =
         ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'].find((type) =>
           MediaRecorder.isTypeSupported(type),
@@ -242,6 +346,14 @@ function startLocalWhisperDictation(language: string, onResult?: (text: string) 
         setListeningState('idle', 'Falha na captura do microfone')
       }
       recorder.onstop = () => {
+        if (previewRecognition) {
+          try {
+            previewRecognition.stop()
+          } catch {
+            // ignore
+          }
+          previewRecognition = null
+        }
         releaseMediaStream()
         activeRecorder = null
         const recordedMime = recorder.mimeType || mimeType || 'audio/webm'

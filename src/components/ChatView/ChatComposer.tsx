@@ -15,6 +15,7 @@ import { useT } from '../../lib/i18n'
 import {
   toggleGlobalDictation,
   updateVoiceSettings,
+  useVoiceAudioLevels,
   useVoiceListening,
   useVoiceSettings,
 } from '../../lib/voice/nativeVoice'
@@ -307,10 +308,19 @@ export function ChatComposer({
 
   const voiceSettings = useVoiceSettings()
   const { state: voiceState, error: voiceError } = useVoiceListening()
+  const audioLevels = useVoiceAudioLevels()
   const [voiceErrorDismissed, setVoiceErrorDismissed] = useState(false)
+  const dictationBaseRef = useRef<string | null>(null)
 
   useEffect(() => {
     setVoiceErrorDismissed(false)
+    if (voiceState === 'listening') {
+      if (dictationBaseRef.current === null) {
+        dictationBaseRef.current = text
+      }
+    } else if (voiceState === 'idle') {
+      dictationBaseRef.current = null
+    }
   }, [voiceError, voiceState])
 
   const handleMicClick = () => {
@@ -322,6 +332,15 @@ export function ChatComposer({
   }
 
   useEffect(() => {
+    const onVoiceInterim = (event: Event) => {
+      const detail = (event as CustomEvent<{ text?: string }>).detail
+      const interim = detail?.text?.trim()
+      if (!interim) return
+      const inputEl = inputRef.current
+      if (!inputEl || !inputEl.offsetParent) return
+      const base = dictationBaseRef.current ?? ''
+      setText(base.trim() ? `${base.trimEnd()} ${interim}` : interim)
+    }
     const onVoiceDictation = (event: Event) => {
       const detail = (event as CustomEvent<{ text?: string; autoSend?: boolean }>).detail
       const spoken = detail?.text?.trim()
@@ -329,11 +348,20 @@ export function ChatComposer({
       const inputEl = inputRef.current
       if (!inputEl || !inputEl.offsetParent) return
       event.preventDefault()
-      setText((prev) => (prev.trim() ? `${prev.trimEnd()} ${spoken}` : spoken))
+      const base = dictationBaseRef.current
+      dictationBaseRef.current = null
+      setText((prev) => {
+        const prefix = base !== null ? base : prev
+        return prefix.trim() ? `${prefix.trimEnd()} ${spoken}` : spoken
+      })
       inputEl.focus()
     }
+    window.addEventListener('daedalus:voice-dictation-interim', onVoiceInterim)
     window.addEventListener('daedalus:voice-dictation', onVoiceDictation)
-    return () => window.removeEventListener('daedalus:voice-dictation', onVoiceDictation)
+    return () => {
+      window.removeEventListener('daedalus:voice-dictation-interim', onVoiceInterim)
+      window.removeEventListener('daedalus:voice-dictation', onVoiceDictation)
+    }
   }, [setText])
 
   const pickCommand = (command: SlashCommand) => {
@@ -532,7 +560,13 @@ export function ChatComposer({
         className={chatViewStyles.input}
         rows={1}
         value={text}
-        placeholder={t('chatMode.placeholder')}
+        placeholder={
+          voiceState === 'listening'
+            ? 'Ouvindo sua voz… fale agora'
+            : voiceState === 'transcribing'
+              ? 'Transcrevendo áudio…'
+              : t('chatMode.placeholder')
+        }
         onChange={(event) => {
           setText(event.target.value)
           setCaret(event.target.selectionStart)
@@ -604,9 +638,20 @@ export function ChatComposer({
       voiceState === 'transcribing' ||
       (voiceError && !voiceErrorDismissed) ? (
         <div className={styles.dictationNote} role="status">
+          {voiceState === 'listening' ? (
+            <div className={styles.voiceWave} aria-hidden="true">
+              {audioLevels.map((lvl, idx) => (
+                <span
+                  key={idx}
+                  className={styles.voiceWaveBar}
+                  style={{ height: `${Math.max(20, Math.round(lvl * 100))}%` }}
+                />
+              ))}
+            </div>
+          ) : null}
           <span>
             {voiceState === 'listening'
-              ? 'Ouvindo microfone… fale e clique no microfone (ou Ctrl+E) para transcrever.'
+              ? 'Gravando áudio… clique no microfone verde (ou Ctrl+E) para parar e transcrever.'
               : voiceState === 'transcribing'
                 ? 'Transcrevendo áudio…'
                 : `Ditado: ${voiceError}`}

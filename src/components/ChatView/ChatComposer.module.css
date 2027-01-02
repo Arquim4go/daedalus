@@ -70,9 +70,25 @@
 
 .micBtnActive,
 .micBtnActive:hover:not(:disabled) {
-  background: rgba(239, 68, 68, 0.14);
-  color: #ef4444;
-  border-color: rgba(239, 68, 68, 0.45);
+  background: rgba(34, 197, 94, 0.14);
+  color: #22c55e;
+  border-color: rgba(34, 197, 94, 0.45);
+}
+
+.voiceWave {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 16px;
+  flex: none;
+}
+
+.voiceWaveBar {
+  width: 2.5px;
+  min-height: 3px;
+  border-radius: 999px;
+  background: #22c55e;
+  transition: height 75ms ease-out;
 }
 
 .micSpin {
