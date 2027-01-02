@@ -18,6 +18,7 @@ function chatPaneFrom(terminal: Terminal, conversationId: string): Terminal {
     lastUsedAt: Date.now(),
     kind: 'chat',
     chatConversationId: conversationId,
+    remoteShared: terminal.remoteShared ?? true,
     ...(terminal.gridId ? { gridId: terminal.gridId } : {}),
     ...(terminal.customName ? { customName: true } : {}),
     ...(terminal.topbarPinned ? { topbarPinned: true } : {}),

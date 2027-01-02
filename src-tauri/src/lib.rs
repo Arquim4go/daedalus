@@ -537,6 +537,7 @@ pub fn run() {
             remote::remote_control_tailscale_status,
             remote::remote_control_tunnel_status,
             remote::remote_control_set_reach_mode,
+            remote::remote_control_set_permanent_access,
             pty::resize_pty,
             pty::kill_pty,
             pty::kill_ptys,

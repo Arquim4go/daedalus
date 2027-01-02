@@ -81,6 +81,7 @@ export function makeDefaultTerminal(args: {
     disabled: false,
     laneVisible: null,
     lastUsedAt: now,
+    remoteShared: true,
     worktreeAgentId: args.worktreeAgentId,
     gsdSyncViewer: args.gsdSyncViewer,
     ephemeralConflictAgent: args.ephemeralConflictAgent,

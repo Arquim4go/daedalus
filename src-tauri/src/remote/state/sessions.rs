@@ -7,16 +7,25 @@ impl RemoteHub {
         name: String,
         address: String,
     ) -> Result<(usize, String), &'static str> {
-        if self.pairing_remaining() == 0 {
-            return Err("Pairing window is closed");
-        }
-        let expected = self
-            .pairing_token
+        let permanent_pin = self
+            .relay_config
             .lock()
-            .map_err(|_| "Pairing unavailable")?
-            .clone();
-        if !tokens_equal(provided, &expected) {
-            return Err("Invalid pairing token");
+            .map(|cfg| cfg.permanent_pin.clone())
+            .unwrap_or_default();
+        let matched_permanent =
+            permanent_pin.chars().count() >= 4 && tokens_equal(provided, &permanent_pin);
+        if !matched_permanent {
+            if self.pairing_remaining() == 0 {
+                return Err("Pairing window is closed");
+            }
+            let expected = self
+                .pairing_token
+                .lock()
+                .map_err(|_| "Pairing unavailable")?
+                .clone();
+            if !tokens_equal(provided, &expected) {
+                return Err("Invalid pairing token");
+            }
         }
         self.prune_expired();
         let mut sessions = self.sessions.lock().map_err(|_| "Pairing unavailable")?;
@@ -44,7 +53,9 @@ impl RemoteHub {
         });
         drop(sessions);
         self.persist_sessions();
-        self.close_pairing_window();
+        if !matched_permanent {
+            self.close_pairing_window();
+        }
         self.touch_activity();
         Ok((id, token))
     }

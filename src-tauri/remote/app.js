@@ -576,7 +576,8 @@ async function startAgent(projectId, agent) {
       const created = (project?.chats || []).find((chat) => !known.has(chat.ptyId))
       if (created) {
         startingAgent = null
-        openChat(created.ptyId)
+        if (!selected) openChat(created.ptyId)
+        else renderWorkspaceList(currentFilter)
         return
       }
     }
@@ -645,6 +646,8 @@ function workerMeta(worker) {
   return parts.join(' · ')
 }
 
+let workersExpanded = false
+
 function workersMarkup(filter) {
   if (!workers.length || filter.trim()) return ''
   const rows = workers
@@ -662,9 +665,10 @@ function workersMarkup(filter) {
     </div>`
     })
     .join('')
+  const body = workersExpanded ? `<div class="group-body">${rows}</div>` : ''
   return `<section class="group-block">
-    <div class="group-tag"><span>${t('workers.title')}</span><span class="group-rule"></span></div>
-    <div class="group-body">${rows}</div>
+    <button class="group-tag workers-toggle" id="workers-toggle" type="button" aria-expanded="${workersExpanded}"><span>${t('workers.title')} (${workers.length})</span><span class="group-rule"></span><span class="workers-chevron" aria-hidden="true">${workersExpanded ? '▾' : '▸'}</span></button>
+    ${body}
   </section>`
 }
 
@@ -673,6 +677,10 @@ function renderWorkspaceList(filter) {
   const list = document.querySelector('#workspace-list')
   if (!list) return
   list.innerHTML = workersMarkup(filter) + workspaceSections(filter)
+  list.querySelector('#workers-toggle')?.addEventListener('click', () => {
+    workersExpanded = !workersExpanded
+    renderWorkspaceList(currentFilter)
+  })
   list
     .querySelectorAll('[data-chat]')
     .forEach((button) => button.addEventListener('click', () => void openChat(button.dataset.chat)))
@@ -714,9 +722,12 @@ function shouldShowApkBanner() {
   }
 }
 
-function renderHome(filter = currentFilter) {
+function renderHome(filter = currentFilter, fromPopState = false) {
   stateView = null
   selected = null
+  if (!fromPopState && window.history?.state?.remoteView && window.history?.replaceState) {
+    window.history.replaceState({ remoteView: 'home' }, '')
+  }
   disposeTerminal()
   stopTranscriptPolling()
   const chatCount = (state.projects || []).reduce(
@@ -2010,16 +2021,39 @@ async function loadTranscript(ptyId) {
       session.waitingForAssistantAfter = null
       session.waitingSince = 0
     }
+    const messages = data.messages || []
+    const normalizeText = (value) =>
+      String(value || '')
+        .replace(/\r\n/g, '\n')
+        .trim()
     for (const pending of session.pending) {
-      const matches = (data.messages || [])
-        .map((message, index) => ({ ...message, index }))
-        .filter((message) => message.role === 'user' && message.text.trim() === pending.text)
-      const match = matches[pending.occurrence]
+      const target = normalizeText(pending.text)
+      const indexed = messages.map((message, index) => ({ ...message, index }))
+      const exactMatches = indexed.filter(
+        (message) => message.role === 'user' && normalizeText(message.text) === target,
+      )
+      const matches = exactMatches.length
+        ? exactMatches
+        : target
+          ? indexed.filter(
+              (message) => message.role === 'user' && normalizeText(message.text).includes(target),
+            )
+          : []
+      const match = matches[pending.occurrence] || matches[matches.length - 1]
       if (match) {
         pending.confirmed = true
-        pending.answered = data.messages
+        pending.answered = messages
           .slice(match.index + 1)
           .some((message) => message.role === 'assistant')
+      } else if (
+        !pending.sending &&
+        ((typeof pending.baselineCount === 'number' && messages.length > pending.baselineCount) ||
+          (pending.baselineRevision != null &&
+            data.revision !== pending.baselineRevision &&
+            Date.now() - (pending.sentAt || 0) > 15_000))
+      ) {
+        pending.confirmed = true
+        pending.answered = true
       }
     }
     session.pending = session.pending.filter((item) => !item.answered || item.sending)
@@ -2685,12 +2719,20 @@ function bindComposer() {
       return
     session.sending = true
     session.error = ''
+    const normalizeText = (value) =>
+      String(value || '')
+        .replace(/\r\n/g, '\n')
+        .trim()
+    const normalizedText = normalizeText(text)
     const pending = {
       text,
       sending: true,
+      sentAt: Date.now(),
+      baselineCount: (transcript?.messages || []).length,
+      baselineRevision: transcript?.revision ?? null,
       occurrence:
         (transcript?.messages || []).filter(
-          (message) => message.role === 'user' && message.text.trim() === text,
+          (message) => message.role === 'user' && normalizeText(message.text) === normalizedText,
         ).length + session.pending.filter((item) => item.text === text && !item.confirmed).length,
     }
     if (supportsMessages(ptyId)) session.pending.push(pending)
@@ -2742,6 +2784,7 @@ function bindComposer() {
 }
 
 function openChat(ptyId, fromPopState = false) {
+  const wasHome = !selected
   selected = ptyId
   ptySize = { ...DEFAULT_PTY_SIZE }
   transcript = null
@@ -2751,8 +2794,12 @@ function openChat(ptyId, fromPopState = false) {
     isChatMode || (supportsMessages(ptyId) && localStorage.getItem(CHAT_VIEW_KEY) !== 'terminal')
       ? 'messages'
       : 'terminal'
-  if (!fromPopState && window.history?.pushState) {
-    window.history.pushState({ remoteView: 'chat', ptyId }, '')
+  if (!fromPopState) {
+    if (wasHome && window.history?.pushState) {
+      window.history.pushState({ remoteView: 'chat', ptyId }, '')
+    } else if (window.history?.replaceState) {
+      window.history.replaceState({ remoteView: 'chat', ptyId }, '')
+    }
   }
   renderChat()
 }
@@ -2765,18 +2812,18 @@ window.addEventListener('popstate', (event) => {
     modal.remove()
     return
   }
-  const st = event.state
-  if (st && st.remoteView === 'chat' && st.ptyId) {
-    if (selected !== st.ptyId) openChat(st.ptyId, true)
-    return
-  }
   if (selected) {
     if (chatView !== 'messages' && supportsMessages(selected)) {
       chatView = 'messages'
       renderChat()
       return
     }
-    renderHome()
+    renderHome(currentFilter, true)
+    return
+  }
+  const st = event.state
+  if (st && st.remoteView === 'chat' && st.ptyId && findChat(st.ptyId)) {
+    openChat(st.ptyId, true)
   }
 })
 function connectSocket() {

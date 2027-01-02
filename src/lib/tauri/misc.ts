@@ -29,6 +29,8 @@ export type RemoteControlInfo = {
   ws_url: string | null
   tunnel_state?: 'off' | 'starting' | 'verifying' | 'ready' | 'error'
   tunnel_error?: string | null
+  relay_code?: string
+  permanent_pin?: string
 }
 
 export async function remoteControlInfo(): Promise<RemoteControlInfo> {
@@ -125,6 +127,16 @@ export async function setRemoteControlReadOnly(readOnly: boolean): Promise<Remot
 
 export async function setRemoteControlShellInput(allowed: boolean): Promise<RemoteControlInfo> {
   return invoke<RemoteControlInfo>('remote_control_set_shell_input', { allowed })
+}
+
+export async function setRemoteControlPermanentAccess(
+  relayCode: string,
+  permanentPin: string,
+): Promise<RemoteControlInfo> {
+  return invoke<RemoteControlInfo>('remote_control_set_permanent_access', {
+    relayCode,
+    permanentPin,
+  })
 }
 
 export type TailscaleStatus = {

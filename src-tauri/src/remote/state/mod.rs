@@ -49,6 +49,8 @@ pub struct RemoteInfo {
     pub ws_url: Option<String>,
     pub tunnel_state: String,
     pub tunnel_error: Option<String>,
+    pub relay_code: String,
+    pub permanent_pin: String,
 }
 
 /// Whether this machine has a usable Tailscale address right now, so the
@@ -130,6 +132,8 @@ pub struct RemoteHub {
     qr_cache: Mutex<Option<(String, String)>>,
     last_active_unix: AtomicU64,
     sessions_file: Mutex<Option<PathBuf>>,
+    relay_dir: Mutex<Option<PathBuf>>,
+    relay_config: Mutex<super::relay::RelayConfig>,
 }
 
 impl RemoteHub {
@@ -163,6 +167,8 @@ impl RemoteHub {
             qr_cache: Mutex::new(None),
             last_active_unix: AtomicU64::new(unix_now()),
             sessions_file: Mutex::new(None),
+            relay_dir: Mutex::new(None),
+            relay_config: Mutex::new(super::relay::RelayConfig::new()),
         }
     }
 
@@ -184,6 +190,23 @@ impl RemoteHub {
         };
         if should_load {
             self.reload_persisted_sessions();
+        }
+        let load_relay = {
+            let Ok(mut slot) = self.relay_dir.lock() else {
+                return;
+            };
+            if slot.is_some() {
+                false
+            } else {
+                *slot = Some(dir.clone());
+                true
+            }
+        };
+        if load_relay {
+            let cfg = super::relay::load_or_init(&dir);
+            if let Ok(mut slot) = self.relay_config.lock() {
+                *slot = cfg;
+            }
         }
     }
 
@@ -487,7 +510,7 @@ impl RemoteHub {
             return;
         }
         if let Ok(mut slot) = self.tunnel_url.lock() {
-            *slot = Some(url);
+            *slot = Some(url.clone());
         }
         if let Ok(mut s) = self.tunnel_state.lock() {
             *s = "ready".into();
@@ -503,6 +526,49 @@ impl RemoteHub {
         if let Ok(mut cache) = self.qr_cache.lock() {
             *cache = None;
         }
+        if let Ok(cfg) = self.relay_config.lock() {
+            super::relay::register_tunnel_async(cfg.code.clone(), cfg.secret.clone(), url);
+        }
+    }
+
+    pub(crate) fn set_permanent_access(
+        &self,
+        relay_code: String,
+        permanent_pin: String,
+    ) -> Result<(), String> {
+        let code = super::relay::normalize_relay_code(&relay_code);
+        if code.len() < 4 {
+            return Err("O código do PC precisa ter pelo menos 4 caracteres (letras ou números).".into());
+        }
+        let pin = permanent_pin.trim().to_string();
+        if !pin.is_empty() && pin.chars().count() < 4 {
+            return Err("O PIN permanente precisa ter pelo menos 4 caracteres (ou ficar vazio para desativar).".into());
+        }
+        if pin.chars().count() > 64 {
+            return Err("O PIN permanente deve ter no máximo 64 caracteres.".into());
+        }
+        let cfg_snapshot = {
+            let mut cfg = self
+                .relay_config
+                .lock()
+                .map_err(|_| "Relay config unavailable".to_string())?;
+            cfg.code = code;
+            cfg.permanent_pin = pin;
+            cfg.clone()
+        };
+        if let Some(dir) = self.relay_dir.lock().ok().and_then(|d| d.clone()) {
+            super::relay::save(&dir, &cfg_snapshot);
+        }
+        if self.reach_mode() == "tunnel" {
+            if let Some(url) = self.tunnel_url() {
+                super::relay::register_tunnel_async(
+                    cfg_snapshot.code,
+                    cfg_snapshot.secret,
+                    url,
+                );
+            }
+        }
+        Ok(())
     }
 
     pub(crate) fn set_tunnel_child(&self, child: Option<Child>) {
@@ -618,9 +684,18 @@ impl RemoteHub {
         let port = self.http_port.load(Ordering::SeqCst);
         let token = self.pairing_token.lock().ok()?.clone();
         if self.reach_mode() == "tunnel" {
-            return self
-                .tunnel_url()
-                .map(|url| format!("{}/?pair={}", url.trim_end_matches('/'), token));
+            let code = self
+                .relay_config
+                .lock()
+                .map(|cfg| cfg.code.clone())
+                .unwrap_or_default();
+            return self.tunnel_url().map(|url| {
+                if code.is_empty() {
+                    format!("{}/?pair={}", url.trim_end_matches('/'), token)
+                } else {
+                    format!("{}/?pair={}&code={}", url.trim_end_matches('/'), token, code)
+                }
+            });
         }
         (port != 0).then(|| format!("http://{}:{}/?pair={}", self.host(), port, token))
     }
@@ -698,6 +773,11 @@ impl RemoteHub {
         } else {
             None
         };
+        let (relay_code, permanent_pin) = self
+            .relay_config
+            .lock()
+            .map(|cfg| (cfg.code.clone(), cfg.permanent_pin.clone()))
+            .unwrap_or_default();
         RemoteInfo {
             enabled,
             connected_devices: devices.len(),
@@ -716,6 +796,8 @@ impl RemoteHub {
             ws_url,
             tunnel_state,
             tunnel_error,
+            relay_code,
+            permanent_pin,
         }
     }
 

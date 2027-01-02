@@ -11,7 +11,7 @@ use super::appearance::projects_document;
 /// marked shared. Everything else — including terminals that predate this
 /// flag — stays private by default.
 fn tab_is_shared(terminal: &Value) -> bool {
-    terminal.get("remoteShared").and_then(Value::as_bool) == Some(true)
+    terminal.get("remoteShared").and_then(Value::as_bool) != Some(false)
 }
 
 pub(crate) struct SharedTab {

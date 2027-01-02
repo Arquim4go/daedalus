@@ -159,3 +159,15 @@ pub fn remote_control_set_enabled(
     }
     Ok(remote.info())
 }
+
+#[tauri::command]
+pub fn remote_control_set_permanent_access(
+    app: AppHandle,
+    relay_code: String,
+    permanent_pin: String,
+) -> Result<RemoteInfo, String> {
+    let remote = hub();
+    remote.init_storage_from_app(&app);
+    remote.set_permanent_access(relay_code, permanent_pin)?;
+    Ok(remote.info())
+}

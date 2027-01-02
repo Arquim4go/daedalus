@@ -17,6 +17,7 @@ pub(crate) mod appearance;
 mod commands;
 mod http;
 mod pty_bridge;
+mod relay;
 mod state;
 mod tunnel;
 mod util;

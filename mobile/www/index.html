@@ -145,6 +145,31 @@
       </div>
 
       <label>
+        Entrar com código permanente (sem QR Code)
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px">
+          <input
+            id="relayCodeInput"
+            type="text"
+            placeholder="Código (ex.: DAED-...)"
+            autocomplete="off"
+            autocapitalize="characters"
+            spellcheck="false"
+          />
+          <input
+            id="permanentPinInput"
+            type="password"
+            placeholder="PIN permanente"
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+          />
+        </div>
+      </label>
+      <button id="permanentConnectBtn" class="secondary" type="button">
+        Entrar com código permanente
+      </button>
+
+      <label>
         Ou cole a URL de pareamento
         <input
           id="urlInput"
@@ -180,7 +205,13 @@
     <script src="./jsQR.js"></script>
     <script>
       const LAST_URL_KEY = 'daedalus.mobile.lastUrl'
+      const RELAY_CODE_KEY = 'daedalus.mobile.relayCode'
+      const PERMANENT_PIN_KEY = 'daedalus.mobile.permanentPin'
+      const RELAY_BASE_URL = 'https://daedalus-relay.arquim4go.workers.dev'
       const urlInput = document.getElementById('urlInput')
+      const relayCodeInput = document.getElementById('relayCodeInput')
+      const permanentPinInput = document.getElementById('permanentPinInput')
+      const permanentConnectBtn = document.getElementById('permanentConnectBtn')
       const connectBtn = document.getElementById('connectBtn')
       const reconnectBtn = document.getElementById('reconnectBtn')
       const scanBtn = document.getElementById('scanBtn')
@@ -242,6 +273,7 @@
         scanBtn.disabled = disabled
         connectBtn.disabled = disabled
         reconnectBtn.disabled = disabled
+        permanentConnectBtn.disabled = disabled
       }
 
       async function probeHostReachable(origin) {
@@ -304,6 +336,11 @@
             return
           }
           localStorage.setItem(LAST_URL_KEY, parsed.origin)
+          const urlCode = (parsed.searchParams.get('code') || '').trim().toUpperCase()
+          if (urlCode.length >= 4) {
+            localStorage.setItem(RELAY_CODE_KEY, urlCode)
+            relayCodeInput.value = urlCode
+          }
           parsed.searchParams.set('app', '1')
           parsed.searchParams.set('appVersion', APP_VERSION)
           window.location.href = parsed.toString()
@@ -356,12 +393,81 @@
         }
       }
 
-      const saved = localStorage.getItem(LAST_URL_KEY)
-      if (saved && isSafeUrl(saved)) {
-        reconnectBtn.style.display = 'block'
-        reconnectBtn.textContent = `Reconectar (${new URL(saved).hostname})`
-        reconnectBtn.addEventListener('click', () => connectTo(saved))
+      async function connectWithPermanentCode(rawCode, rawPin) {
+        if (connectingBusy) return
+        const code = (rawCode || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '')
+        const pin = (rawPin || '').trim()
+        if (code.length < 4) {
+          showError('Informe o Código do PC (mín. 4 caracteres).')
+          relayCodeInput.focus()
+          return
+        }
+        if (pin.length < 4) {
+          showError('Informe o PIN permanente configurado no Daedalus do PC (mín. 4 caracteres).')
+          permanentPinInput.focus()
+          return
+        }
+        clearError()
+        setButtonsDisabled(true)
+        const prevText = permanentConnectBtn.textContent
+        permanentConnectBtn.textContent = 'Localizando PC na Cloudflare...'
+        try {
+          const resp = await fetch(`${RELAY_BASE_URL}/resolve/${encodeURIComponent(code)}`, {
+            cache: 'no-store',
+          })
+          const payload = await resp.json().catch(() => null)
+          if (!resp.ok || !payload?.tunnelUrl) {
+            showError(
+              payload?.error === 'Code not found or offline'
+                ? 'Código não encontrado. Abra o Daedalus no PC com Acesso Externo (Cloudflare) ativo.'
+                : 'Não foi possível localizar o túnel desse código.',
+            )
+            return
+          }
+          localStorage.setItem(RELAY_CODE_KEY, code)
+          localStorage.setItem(PERMANENT_PIN_KEY, pin)
+          const target = new URL(payload.tunnelUrl)
+          target.searchParams.set('pair', pin)
+          target.searchParams.set('code', code)
+          await connectTo(target.toString())
+        } catch {
+          showError('Sem conexão com o serviço de descoberta Cloudflare.')
+        } finally {
+          permanentConnectBtn.textContent = prevText
+          setButtonsDisabled(false)
+        }
       }
+
+      const savedRelayCode = localStorage.getItem(RELAY_CODE_KEY) || ''
+      const savedPin = localStorage.getItem(PERMANENT_PIN_KEY) || ''
+      if (savedRelayCode) relayCodeInput.value = savedRelayCode
+      if (savedPin) permanentPinInput.value = savedPin
+
+      const saved = localStorage.getItem(LAST_URL_KEY)
+      if ((saved && isSafeUrl(saved)) || (savedRelayCode && savedPin)) {
+        reconnectBtn.style.display = 'block'
+        reconnectBtn.textContent = savedRelayCode
+          ? `Reconectar (${savedRelayCode})`
+          : `Reconectar (${new URL(saved).hostname})`
+        reconnectBtn.addEventListener('click', () => {
+          const code = (localStorage.getItem(RELAY_CODE_KEY) || '').trim()
+          const pin = (localStorage.getItem(PERMANENT_PIN_KEY) || '').trim()
+          if (code && pin) {
+            void connectWithPermanentCode(code, pin)
+            return
+          }
+          if (code && !pin) {
+            showError('Digite seu PIN permanente acima para reconectar mesmo se a URL tiver mudado.')
+            permanentPinInput.focus()
+            return
+          }
+          void connectTo(saved)
+        })
+      }
+
+      permanentConnectBtn.addEventListener('click', () =>
+        void connectWithPermanentCode(relayCodeInput.value, permanentPinInput.value),
+      )
 
       scanBtn.addEventListener('click', () => void startScanner())
       stopScanBtn.addEventListener('click', stopScanner)

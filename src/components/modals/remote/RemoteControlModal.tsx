@@ -10,6 +10,7 @@ import {
   remoteControlRevoke,
   remoteControlTailscaleStatus,
   remoteControlTunnelStatus,
+  setRemoteControlPermanentAccess,
   type TailscaleStatus,
   type TunnelStatus,
 } from '../../../lib/tauri'
@@ -33,6 +34,15 @@ export function RemoteControlModal() {
   const [tunnel, setTunnel] = useState<TunnelStatus | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [relayCodeDraft, setRelayCodeDraft] = useState('')
+  const [permanentPinDraft, setPermanentPinDraft] = useState('')
+  const [permanentSaved, setPermanentSaved] = useState(false)
+
+  useEffect(() => {
+    if (!info) return
+    setRelayCodeDraft((prev) => prev || info.relay_code || '')
+    setPermanentPinDraft((prev) => (prev === '' && info.permanent_pin ? info.permanent_pin : prev))
+  }, [info])
   const refresh = useCallback(async () => {
     try {
       setInfo(await remoteControlInfo())
@@ -231,6 +241,86 @@ export function RemoteControlModal() {
                   {t('remote.revoke')}
                 </Button>
               </section>
+            </div>
+            <div
+              style={{
+                marginTop: 12,
+                padding: 12,
+                borderRadius: 10,
+                border: '1px solid var(--border)',
+                background: 'var(--bg-surface)',
+                display: 'grid',
+                gap: 8,
+              }}
+            >
+              <strong style={{ fontSize: 12.5 }}>Acesso permanente (Cloudflare sem QR Code)</strong>
+              <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                Use este Código do PC + PIN permanente no app mobile para reconectar sempre, mesmo
+                após reiniciar o Daedalus.
+              </span>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                <input
+                  type="text"
+                  value={relayCodeDraft}
+                  onChange={(e) => {
+                    setRelayCodeDraft(e.target.value.toUpperCase())
+                    setPermanentSaved(false)
+                  }}
+                  placeholder="Código do PC (ex.: DAED-4K9M)"
+                  aria-label="Código do PC"
+                  disabled={busy}
+                  style={{
+                    flex: '1 1 150px',
+                    minWidth: 0,
+                    padding: '6px 10px',
+                    borderRadius: 8,
+                    border: '1px solid var(--border)',
+                    background: 'var(--bg-base)',
+                    color: 'var(--text-primary)',
+                    fontSize: 12.5,
+                  }}
+                />
+                <input
+                  type="text"
+                  value={permanentPinDraft}
+                  onChange={(e) => {
+                    setPermanentPinDraft(e.target.value)
+                    setPermanentSaved(false)
+                  }}
+                  placeholder="PIN permanente (mín. 4 chars)"
+                  aria-label="PIN permanente"
+                  disabled={busy}
+                  style={{
+                    flex: '1 1 160px',
+                    minWidth: 0,
+                    padding: '6px 10px',
+                    borderRadius: 8,
+                    border: '1px solid var(--border)',
+                    background: 'var(--bg-base)',
+                    color: 'var(--text-primary)',
+                    fontSize: 12.5,
+                  }}
+                />
+                <Button
+                  type="button"
+                  variant="primary"
+                  disabled={busy}
+                  onClick={() => {
+                    void run(async () => {
+                      const next = await setRemoteControlPermanentAccess(
+                        relayCodeDraft,
+                        permanentPinDraft,
+                      )
+                      setRelayCodeDraft(next.relay_code ?? relayCodeDraft)
+                      setPermanentPinDraft(next.permanent_pin ?? permanentPinDraft)
+                      setPermanentSaved(true)
+                      return next
+                    })
+                  }}
+                >
+                  {permanentSaved ? 'Salvo!' : 'Salvar código'}
+                </Button>
+              </div>
             </div>
           </div>
         </>
