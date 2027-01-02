@@ -52,24 +52,7 @@ export function VoicePage() {
           <label className={styles.optionRow}>
             <input
               type="checkbox"
-              checked={settings.enabled}
-              onChange={(event) => updateVoiceSettings({ enabled: event.target.checked })}
-            />
-            <div className={styles.optionCopy}>
-              <strong>Ativar atalho global Ctrl+E e botão de microfone</strong>
-              <span>
-                {sttSupported
-                  ? 'Pressione Ctrl+E a qualquer momento para iniciar ou parar o ditado.'
-                  : 'Reconhecimento de fala indisponível neste ambiente.'}
-              </span>
-            </div>
-          </label>
-
-          <label className={styles.optionRow}>
-            <input
-              type="checkbox"
               checked={settings.autoSendDictation}
-              disabled={!settings.enabled}
               onChange={(event) => updateVoiceSettings({ autoSendDictation: event.target.checked })}
             />
             <div className={styles.optionCopy}>
@@ -89,7 +72,6 @@ export function VoicePage() {
             <select
               className={styles.select}
               value={settings.dictationLanguage}
-              disabled={!settings.enabled}
               onChange={(event) => updateVoiceSettings({ dictationLanguage: event.target.value })}
             >
               {DICTATION_LANGUAGES.map((lang) => (
@@ -118,7 +100,7 @@ export function VoicePage() {
             <Button
               size="sm"
               type="button"
-              disabled={!settings.enabled || !sttSupported || listeningState === 'transcribing'}
+              disabled={!sttSupported || listeningState === 'transcribing'}
               onClick={() => toggleGlobalDictation((text) => setLastSample(text))}
             >
               {listeningState === 'listening' ? <MicOff size={14} /> : <Mic size={14} />}
