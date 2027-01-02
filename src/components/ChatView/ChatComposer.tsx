@@ -1,12 +1,24 @@
-import { ArrowUp, FileText, FolderOpen, ListPlus, Mic, MicOff, Paperclip, X } from 'lucide-react'
+import {
+  ArrowUp,
+  FileText,
+  FolderOpen,
+  ListPlus,
+  Loader2,
+  Mic,
+  MicOff,
+  Paperclip,
+  X,
+} from 'lucide-react'
 import { useContext, useEffect, useRef, useState } from 'react'
 
 import { useT } from '../../lib/i18n'
 import {
   toggleGlobalDictation,
+  updateVoiceSettings,
   useVoiceListening,
   useVoiceSettings,
 } from '../../lib/voice/nativeVoice'
+import { useUiStore } from '../../stores/uiStore'
 import type { ChatAttachment, ChatPermissionMode } from '../../lib/types'
 import type { QueuedMessage } from '../../stores/chatStore'
 import { formatBytes, useImagePreview } from './attachments'
@@ -294,7 +306,20 @@ export function ChatComposer({
   }, [insertRequest, setText])
 
   const voiceSettings = useVoiceSettings()
-  const { state: voiceState } = useVoiceListening()
+  const { state: voiceState, error: voiceError } = useVoiceListening()
+  const [voiceErrorDismissed, setVoiceErrorDismissed] = useState(false)
+
+  useEffect(() => {
+    setVoiceErrorDismissed(false)
+  }, [voiceError, voiceState])
+
+  const handleMicClick = () => {
+    if (!voiceSettings.enabled) {
+      updateVoiceSettings({ enabled: true })
+    }
+    setVoiceErrorDismissed(false)
+    toggleGlobalDictation()
+  }
 
   useEffect(() => {
     const onVoiceDictation = (event: Event) => {
@@ -575,6 +600,38 @@ export function ChatComposer({
           }
         }}
       />
+      {voiceState === 'listening' ||
+      voiceState === 'transcribing' ||
+      (voiceError && !voiceErrorDismissed) ? (
+        <div className={styles.dictationNote} role="status">
+          <span>
+            {voiceState === 'listening'
+              ? 'Ouvindo microfone… fale e clique no microfone (ou Ctrl+E) para transcrever.'
+              : voiceState === 'transcribing'
+                ? 'Transcrevendo áudio…'
+                : `Ditado: ${voiceError}`}
+          </span>
+          {voiceError && voiceState === 'idle' ? (
+            <>
+              <button
+                type="button"
+                className={styles.dictationLink}
+                onClick={() => useUiStore.getState().openModal_('preferences')}
+              >
+                Configurar voz
+              </button>
+              <button
+                type="button"
+                className={styles.dictationDismiss}
+                onClick={() => setVoiceErrorDismissed(true)}
+                aria-label="Fechar aviso"
+              >
+                <X size={13} />
+              </button>
+            </>
+          ) : null}
+        </div>
+      ) : null}
       <div className={chatViewStyles.cBar}>
         <button
           type="button"
@@ -585,17 +642,6 @@ export function ChatComposer({
         >
           <Paperclip size={14} />
         </button>
-        {voiceSettings.enabled ? (
-          <button
-            type="button"
-            className={chatViewStyles.pill}
-            onClick={() => toggleGlobalDictation()}
-            title={voiceState === 'listening' ? 'Parar ditado (Ctrl+E)' : 'Ditar por voz (Ctrl+E)'}
-            aria-label="Ditar por voz"
-          >
-            {voiceState === 'listening' ? <MicOff size={14} /> : <Mic size={14} />}
-          </button>
-        ) : null}
         {agentMenu ? <Menu {...agentMenu} fold={4} /> : null}
         <Menu {...modelMenu} wide />
         {effortMenu ? <Menu {...effortMenu} fold={2} /> : null}
@@ -643,6 +689,28 @@ export function ChatComposer({
             <span className={`${chatViewStyles.pillLabel} ${bar.label}`}>{folder.label}</span>
           </span>
         ) : null}
+        <button
+          type="button"
+          className={`${styles.micBtn} ${voiceState === 'listening' ? styles.micBtnActive : ''}`}
+          onClick={handleMicClick}
+          disabled={voiceState === 'transcribing'}
+          title={
+            voiceState === 'listening'
+              ? 'Parar e transcrever (Ctrl+E)'
+              : voiceState === 'transcribing'
+                ? 'Transcrevendo áudio...'
+                : 'Ditar por voz (Ctrl+E)'
+          }
+          aria-label="Ditar por voz"
+        >
+          {voiceState === 'transcribing' ? (
+            <Loader2 size={15} className={styles.micSpin} />
+          ) : voiceState === 'listening' ? (
+            <MicOff size={15} />
+          ) : (
+            <Mic size={15} />
+          )}
+        </button>
         {busy && ready ? (
           <button
             type="button"
