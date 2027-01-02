@@ -3033,8 +3033,25 @@ function maybeShowApkUpdateToast(info) {
   const toast = document.createElement('div')
   toast.id = 'remote-update-toast'
   toast.className = 'tunnel-expired-banner'
-  toast.innerHTML = `<div class="tunnel-expired-copy"><strong>Nova versão v${escapeHtml(latest)} disponível</strong><span>Seu app está na v${escapeHtml(current)}. Toque para baixar a atualização.</span></div><div class="tunnel-expired-actions"><a class="msg-media-open" style="background:#f97316;color:#09090b;border-color:#f97316;" href="${escapeHtml(apkUrl)}" target="_blank" rel="noopener">Baixar APK</a><button type="button" class="secondary" data-dismiss-update>✕</button></div>`
+  toast.innerHTML = `<div class="tunnel-expired-copy"><strong>Nova versão v${escapeHtml(latest)} disponível</strong><span>Seu app está na v${escapeHtml(current)}. Toque para atualizar.</span></div><div class="tunnel-expired-actions"><a class="msg-media-open" style="background:#f97316;color:#09090b;border-color:#f97316;" href="${escapeHtml(apkUrl)}" target="_blank" rel="noopener" data-install-update>Atualizar APK</a><button type="button" class="secondary" data-dismiss-update>✕</button></div>`
   document.body.appendChild(toast)
+  const installLink = toast.querySelector('[data-install-update]')
+  if (
+    installLink &&
+    window.DaedalusUpdater &&
+    typeof window.DaedalusUpdater.downloadAndInstall === 'function'
+  ) {
+    installLink.removeAttribute('target')
+    installLink.addEventListener('click', (event) => {
+      event.preventDefault()
+      window.__daedalusUpdateStatus = (status, detail) => {
+        if (status === 'progress') installLink.textContent = `Baixando ${detail}%...`
+        else if (status === 'installing') installLink.textContent = 'Instalando...'
+        else if (status === 'error') installLink.textContent = 'Tentar novamente'
+      }
+      window.DaedalusUpdater.downloadAndInstall(apkUrl)
+    })
+  }
   toast.querySelector('[data-dismiss-update]')?.addEventListener('click', () => {
     try {
       localStorage.setItem('daedalus.remote.dismissedUpdate', latest)

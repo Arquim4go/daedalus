@@ -133,7 +133,7 @@
         <img src="./icon.png" alt="Daedalus" />
         <div>
           <h1>Daedalus</h1>
-          <p>Controle Remoto · v1.1.0</p>
+          <p>Controle Remoto · v1.1.1</p>
         </div>
       </div>
 
@@ -476,7 +476,7 @@
         if (e.key === 'Enter') connectTo(urlInput.value)
       })
 
-      const APP_VERSION = '1.1.0'
+      const APP_VERSION = '1.1.1'
       const updateBanner = document.getElementById('updateBanner')
       function isNewerVersion(latest, current) {
         const a = latest.replace(/^v/, '').split('.').map(Number)
@@ -497,21 +497,48 @@
           const apk = Array.isArray(rel.assets)
             ? rel.assets.find((a) => typeof a.name === 'string' && a.name.endsWith('.apk'))
             : null
-          if (!apk || !apk.browser_download_url) return
-          updateBanner.href = apk.browser_download_url
-          updateBanner.textContent = `Nova versão ${rel.tag_name} disponível — Baixar APK`
+          const apkUrl =
+            apk?.browser_download_url ||
+            rel.html_url ||
+            'https://github.com/Arquim4go/daedalus/releases/latest/download/daedalus-mobile.apk'
+          updateBanner.href = apkUrl
+          updateBanner.textContent = `Nova versão ${rel.tag_name} disponível — Atualizar no app`
           updateBanner.style.display = 'block'
+
+          const wireInAppUpdate = (el) => {
+            if (!window.DaedalusUpdater || typeof window.DaedalusUpdater.downloadAndInstall !== 'function') {
+              return
+            }
+            el.removeAttribute('target')
+            el.addEventListener('click', (e) => {
+              e.preventDefault()
+              window.__daedalusUpdateStatus = (status, detail) => {
+                const msg =
+                  status === 'progress'
+                    ? `Baixando atualização (${detail}%)...`
+                    : status === 'installing'
+                      ? 'Abrindo instalador do Android...'
+                      : `Erro ao atualizar (${detail || 'toque para tentar'}).`
+                updateBanner.textContent = msg
+                const t = document.getElementById('updateToast')
+                if (t) t.textContent = msg
+              }
+              window.DaedalusUpdater.downloadAndInstall(apkUrl)
+            })
+          }
+          wireInAppUpdate(updateBanner)
 
           if (!document.getElementById('updateToast')) {
             const toast = document.createElement('a')
             toast.id = 'updateToast'
-            toast.href = apk.browser_download_url
+            toast.href = apkUrl
             toast.target = '_blank'
             toast.rel = 'noopener'
-            toast.textContent = `Nova versão ${rel.tag_name} disponível — Toque para baixar`
+            toast.textContent = `Nova versão ${rel.tag_name} disponível — Toque para atualizar`
             toast.style.cssText =
               'position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:9999;background:#f97316;color:#09090b;text-align:center;text-decoration:none;font-weight:700;font-size:13px;padding:12px 14px;border-radius:12px;box-shadow:0 12px 28px rgba(0,0,0,0.55);'
             document.body.appendChild(toast)
+            wireInAppUpdate(toast)
           }
         })
         .catch(() => {})
